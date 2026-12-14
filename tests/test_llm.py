@@ -59,15 +59,16 @@ class _FakeGroq:
     _llm_type = "groq-chat"
 
     def __init__(self, outcomes):
-        self.outcomes, self.requested, self.called = outcomes, [], []
+        self.outcomes, self.requested, self.called, self.prompts = outcomes, [], [], {}
 
     def with_structured_output(self, schema, method="function_calling", strict=None):
         from langchain_core.runnables import RunnableLambda
 
         self.requested.append((method, strict))
 
-        def run(_prompt):
+        def run(prompt):
             self.called.append(method)
+            self.prompts[method] = prompt
             outcome = self.outcomes[method]
             if isinstance(outcome, Exception):
                 raise outcome
@@ -99,6 +100,31 @@ def test_groq_json_schema_rejection_falls_back_to_tool_calling(caplog):
     assert llm.structured(_Plan, fake).invoke("p").queries == ["t"]
     assert fake.called == ["json_schema", "function_calling"]
     assert "using tool calling" in caplog.text
+
+
+def test_groq_tool_calling_rejection_falls_back_to_json_mode_with_the_schema(caplog):
+    groq = pytest.importorskip("groq")
+    fake = _FakeGroq(
+        {
+            "json_schema": _groq_error(groq.BadRequestError, 400),
+            "function_calling": _groq_error(groq.BadRequestError, 400),
+            "json_mode": {"queries": ["j"]},
+        }
+    )
+    assert llm.structured(_Plan, fake).invoke("p").queries == ["j"]
+    assert fake.called == ["json_schema", "function_calling", "json_mode"]
+    sent = fake.prompts["json_mode"]
+    assert sent.startswith("p\n\n") and "JSON schema" in sent and '"queries"' in sent
+    assert "using JSON mode" in caplog.text
+
+
+def test_groq_json_mode_fallback_appends_to_a_message_list():
+    groq = pytest.importorskip("groq")
+    error = _groq_error(groq.BadRequestError, 400)
+    fake = _FakeGroq({"json_schema": error, "function_calling": error, "json_mode": {"queries": ["j"]}})
+    llm.structured(_Plan, fake).invoke([("human", "p")])
+    sent = fake.prompts["json_mode"]
+    assert sent[0] == ("human", "p") and sent[-1][0] == "human" and '"queries"' in sent[-1][1]
 
 
 def test_groq_rate_limit_is_not_swallowed_by_the_fallback():

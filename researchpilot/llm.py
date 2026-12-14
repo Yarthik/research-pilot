@@ -135,11 +135,16 @@ def _with_schema(llm, schema):
     tool, and Groq rejects the reply (400 tool_use_failed). JSON-schema mode avoids that; strict=True
     constrains decoding for models that support it (langchain-groq drops it for the others). A 400
     from JSON-schema mode (unsupported model, output failing validation) falls back to tool calling.
+    Without strict decoding, some models (qwen3.8 on Groq) now and then reply in plain text, which
+    fails JSON-schema mode, or misspell the tool's name; a 400 from tool calling too falls back to
+    JSON mode with the schema written into the prompt.
     Rate limits are not caught here, so they still reach the retry and quota handling.
     """
     tool_calling = llm.with_structured_output(schema)
     if getattr(llm, "_llm_type", "") != "groq-chat":
         return tool_calling
+    import json
+
     from groq import BadRequestError
     from langchain_core.runnables import RunnableLambda
 
@@ -147,8 +152,19 @@ def _with_schema(llm, schema):
         log.warning("JSON-schema structured output was rejected for %s; using tool calling", schema.__name__)
         return tool_calling.invoke(prompt)
 
+    json_mode = llm.with_structured_output(schema, method="json_mode")
+    instruction = "Reply with only a JSON object (no other text) that matches this JSON schema:\n" + json.dumps(
+        schema.model_json_schema()
+    )
+
+    def last_resort(prompt):
+        log.warning("Tool calling was rejected for %s too; using JSON mode", schema.__name__)
+        is_text = isinstance(prompt, str)
+        return json_mode.invoke(f"{prompt}\n\n{instruction}" if is_text else [*prompt, ("human", instruction)])
+
     native = llm.with_structured_output(schema, method="json_schema", strict=True)
-    return native.with_fallbacks([RunnableLambda(fall_back)], exceptions_to_handle=(BadRequestError,))
+    fallbacks = [RunnableLambda(fall_back), RunnableLambda(last_resort)]
+    return native.with_fallbacks(fallbacks, exceptions_to_handle=(BadRequestError,))
 
 
 def structured(schema, llm=None) -> _Guarded:
