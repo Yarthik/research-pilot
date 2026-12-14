@@ -44,7 +44,7 @@ class LocalBackend:
 
     def ingest_files(self, files: list[tuple[str, bytes]]) -> dict:
         from researchpilot.config import get_settings
-        from researchpilot.ingestion.loaders import Document, load_pdf_bytes
+        from researchpilot.ingestion.loaders import Document, decode_text, load_pdf_bytes
         from researchpilot.ingestion.pipeline import ingest_document
 
         limit = get_settings().max_upload_mb * 1024 * 1024
@@ -56,7 +56,7 @@ class LocalBackend:
                 if name.lower().endswith(".pdf"):
                     doc = load_pdf_bytes(data, name)
                 else:
-                    doc = Document(source=name, title=Path(name).stem, pages=[(None, data.decode("utf-8", "replace"))])
+                    doc = Document(source=name, title=Path(name).stem, pages=[(None, decode_text(data))])
                 report["ingested"].append(ingest_document(doc, refresh=False))
             except Exception as exc:
                 report["failed"].append({"source": name, "error": str(exc)})
@@ -68,10 +68,17 @@ class LocalBackend:
 
         return delete_source(source)
 
-    def ask_stream(self, question: str, mode: str | None = None, owner: str | None = None) -> Iterator[dict]:
+    def ask_stream(
+        self,
+        question: str,
+        mode: str | None = None,
+        owner: str | None = None,
+        history: list[dict] | None = None,
+        attachments: list[dict] | None = None,
+    ) -> Iterator[dict]:
         from researchpilot.agent.graph import ask_stream
 
-        yield from ask_stream(question, mode=mode, owner=owner)
+        yield from ask_stream(question, mode=mode, owner=owner, history=history, attachments=attachments)
 
     # Private, temporary uploads for one browser session (ALLOW_SESSION_UPLOADS; see retrieval/session.py).
     supports_session_uploads = True
@@ -89,6 +96,14 @@ class LocalBackend:
 
     def add_session_file(self, owner: str, name: str, data: bytes) -> dict:
         return self._sessions().add_file(owner, name, data)
+
+    def prepare_session_files(self, owner: str, files: list[tuple[str, bytes]]) -> list:
+        """Check and read files without embedding them: a PreparedFile or a SessionUploadError per file."""
+        return self._sessions().prepare_files(owner, files)
+
+    def index_session_file(self, owner: str, prepared) -> dict:
+        """Embed a prepared file into the session's private index (the slow part)."""
+        return self._sessions().index(owner, prepared)
 
     def remove_session_file(self, owner: str, source: str) -> bool:
         return self._sessions().remove(owner, source)
@@ -144,8 +159,17 @@ class ApiBackend:
 
     supports_session_uploads = False  # the API keeps one shared corpus (ALLOW_INGEST)
 
-    def ask_stream(self, question: str, mode: str | None = None, owner: str | None = None) -> Iterator[dict]:
-        body = {"question": question, "mode": mode}
+    def ask_stream(
+        self,
+        question: str,
+        mode: str | None = None,
+        owner: str | None = None,
+        history: list[dict] | None = None,
+        attachments: list[dict] | None = None,  # private uploads exist only in-process: not sent
+    ) -> Iterator[dict]:
+        body: dict = {"question": question, "mode": mode}
+        if history:
+            body["history"] = history
         with self.client.stream("POST", "/ask/stream", json=body) as response:
             if response.status_code >= 400:
                 response.read()

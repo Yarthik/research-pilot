@@ -229,10 +229,14 @@ def test_pdf_links_open_arxiv_papers_at_the_cited_page():
 
 # --------------------------------------------------------------------------- ui-v3 text pieces
 def test_steps_summary_and_questions_left_read_naturally():
-    from render import questions_left, steps_summary
+    from render import NBSP, questions_left, steps_summary
 
-    assert steps_summary({"round": 1, "evidence_count": 5, "seconds": 4.4}) == "Searched 1 round · 5 passages · 4.4 s"
-    assert steps_summary({"round": 2, "evidence_count": 1, "seconds": 9}) == "Searched 2 rounds · 1 passage · 9 s"
+    summary = steps_summary({"round": 1, "evidence_count": 5, "seconds": 4.4})
+    assert summary.replace(NBSP, " ") == "Searched 1 round · 5 passages · 4.4 s"
+    assert summary.split(" · ")[0] == f"Searched{NBSP}1{NBSP}round"  # a narrow screen wraps only between parts
+    assert steps_summary({"round": 2, "evidence_count": 1, "seconds": 9}).replace(NBSP, " ") == (
+        "Searched 2 rounds · 1 passage · 9 s"
+    )
     assert [questions_left(n) for n in (4, 1, 0, -1)] == [
         "4 questions left",
         "1 question left",
@@ -319,3 +323,114 @@ def test_a_url_glued_to_the_previous_word_gets_a_space():
     linked = shorten_urls("athttps://x.org/a", markdown=True)
     assert linked == "at [x.org/a](https://x.org/a)"
     assert shorten_urls("(https://x.org)") == "(x.org)"  # punctuation before a URL is left alone
+
+
+def test_small_caps_stray_last_letter_is_rejoined_only_for_a_word_seen_elsewhere():
+    from render import fix_small_caps
+
+    title = "ReAct: Synergizing Reasoning and Acting in Language Models"
+    heading = "Published as a conference paper at ICLR 2023 REAC T: S YNERGIZING REASONING AND A CTING"
+    assert fix_small_caps(heading, title) == (
+        "Published as a conference paper at ICLR 2023 REACT: SYNERGIZING REASONING AND ACTING"
+    )
+    # rejoined from the passage's own words too ("Act is able to ..."), before "T TRAJECTORY" could be glued
+    assert fix_small_caps("D.2.2 AC T TRAJECTORY Act is able to") == "D.2.2 ACT TRAJECTORY Act is able to"
+    # real separate words stay apart: nothing else in the text spells them joined
+    for kept in ("softmax(QK T √dk )V", "BLEU NIST METEOR ROUGE L CIDEr", "PLAN B", "APPENDIX B.1 DETAILS"):
+        assert fix_small_caps(kept) == kept
+    assert fix_small_caps("FEVER T RAJECTORIES") == "FEVER TRAJECTORIES"  # the T belongs to the next word
+    assert fix_small_caps("H.3 C ORRELATION BETWEEN W AND ∆W") == "H.3 CORRELATION BETWEEN W AND ∆W"
+    # pypdf glues maths letters to words ("betweenW"): that is no evidence for "BETWEENW"
+    assert fix_small_caps("BETWEEN W AND ∆W. The correlation betweenW and ∆W") == (
+        "BETWEEN W AND ∆W. The correlation betweenW and ∆W"
+    )
+    assert fix_small_caps("METHODS F OR LARGE MODELS, for example") == "METHODS FOR LARGE MODELS, for example"
+    assert fix_small_caps("REAC T: S YNERGIZING") == "REAC T: SYNERGIZING"  # no evidence: left as it is
+
+
+def test_steps_for_follow_ups_vague_questions_and_out_of_scope():
+    from render import describe_step, next_activity, steps_summary
+
+    assert describe_step({"step": "condense", "rewritten": True, "question": "What is LoRA about?", "seconds": 1}) == (
+        "Read with the earlier messages as: What is LoRA about? (1 s)"
+    )
+    assert describe_step({"step": "condense", "rewritten": False, "seconds": 1}).startswith("Checked the earlier")
+    assert describe_step({"step": "condense", "files": ["Alex Morgan: CV"], "seconds": 0}).startswith(
+        "Your question is about your file Alex Morgan, so it searches only that file"
+    )
+    assert "your files a and b" in describe_step({"step": "condense", "files": ["a", "b"]})
+    assert "Couldn't use the earlier messages" in describe_step({"step": "condense", "error": "boom", "seconds": 1})
+    assert "doesn't say which document" in describe_step({"step": "clarify", "kind": "ambiguous"})
+    assert "documents as a whole" in describe_step({"step": "clarify", "kind": "library"})
+    out = {"step": "grade", "sufficient": False, "verdict": "out_of_scope", "new_queries": [], "seconds": 1}
+    expected = "Checked the passages: the documents don't cover this, so it doesn't search again (1 s)"
+    assert describe_step(out) == expected
+    assert next_activity(out) == "Writing the answer…"
+    assert next_activity({"step": "condense"}) == "Planning the searches…"
+    assert next_activity({"step": "clarify"}) is None
+    assert steps_summary({"clarification": True, "round": 0, "seconds": 0.01}) == "No search needed"
+
+
+def test_indexing_is_its_own_step_and_not_part_of_the_answer_time():
+    from render import NBSP, describe_step, indexing_activity, steps_summary
+
+    result = {"round": 2, "evidence_count": 7, "seconds": 7.94, "indexing": {"seconds": 31.2, "files": 1}}
+    assert steps_summary(result).replace(NBSP, " ") == "Indexed your file in 31.2 s · searched 2 rounds · 7.9 s"
+    two = steps_summary(dict(result, indexing={"seconds": 40, "files": 2}))
+    assert two.replace(NBSP, " ").startswith("Indexed your files in 40 s")
+    doc = {"source": "report.pdf", "title": "Annual report: 2025", "pages": 50}
+    assert indexing_activity(doc) == "Indexing your file: 50 pages…"
+    assert indexing_activity(doc, 2, 2) == "Indexing Annual report (2 of 2): 50 pages…"
+    assert indexing_activity({"source": "notes.txt", "title": "notes", "pages": 1}) == "Indexing your file…"
+    step = {"step": "index", "title": "Annual report: 2025", "pages": 50, "seconds": 31.04}
+    assert describe_step(step) == "Indexed your file Annual report: 50 pages (31 s)"
+
+
+def test_instant_steps_show_no_time_and_dropped_passages_are_reported():
+    from render import describe_step
+
+    assert describe_step({"step": "plan", "queries": ["q"], "seconds": 0.04}) == "Planned 1 search: q"
+    assert describe_step({"step": "plan", "queries": ["q"], "seconds": 0.05}) == "Planned 1 search: q (0.1 s)"
+    found = {"step": "retrieve", "round": 1, "new_chunks": 2, "unreadable": 3, "evidence": 2, "seconds": 0}
+    assert describe_step(found) == "Search round 1: found 2 new passages, skipped 3 unreadable passages; 2 in use"
+    cut = {"step": "generate", "sources": 5, "cited": [1], "unsupported": [{"n": 4, "sentence": "x"}], "seconds": 2}
+    assert (
+        describe_step(cut)
+        == "Wrote the answer from 5 passages, citing 1; removed 1 citation the passages don't support (2 s)"
+    )
+    assert "can't be read" in describe_step({"step": "generate", "unreadable": True, "sources": 0, "seconds": 0})
+    assert "instead of guessing" in describe_step({"step": "generate", "abstained_unsupported": True, "seconds": 1})
+
+
+def test_a_file_that_isnt_english_gets_a_notice():
+    from render import NOT_ENGLISH, language_note
+
+    german = {"title": "Zebras", "english": False}
+    report = {"title": "Annual report: 2025", "english": True}
+    assert NOT_ENGLISH == "ResearchPilot is tuned for English; answers about this document may be less reliable."
+    assert language_note([german]) == NOT_ENGLISH
+    assert language_note([report]) is None and language_note([{"title": "old upload"}]) is None
+    assert language_note([report, german]) == (
+        "Zebras: ResearchPilot is tuned for English; answers about it may be less reliable."
+    )
+
+
+def test_file_chips_and_notices_say_how_much_of_a_long_file_was_indexed():
+    from render import file_chip_label, kept_note
+
+    pages = {"title": "Annual report: 2025", "kept": {"unit": "pages", "kept": 50, "total": 160}}
+    assert file_chip_label(pages) == "Annual report · 50 of 160 pages"
+    assert kept_note(pages) == "Indexed the first 50 of 160 pages of Annual report."
+    chars = {"title": "notes", "kept": {"unit": "characters", "kept": 400_000, "total": 612_345}}
+    assert file_chip_label(chars) == "notes · first 400k characters"
+    assert kept_note(chars) == "Indexed the first 400,000 of 612,345 characters of notes."
+    whole = {"title": "A very long file name that goes on and on.pdf", "kept": None}
+    assert file_chip_label(whole) == "A very long file name that…" and kept_note(whole) is None
+
+
+def test_how_it_works_mentions_follow_ups_and_stopping_early():
+    from render import how_it_works
+
+    text = how_it_works({"hybrid": "Hybrid"}, {"hybrid": "both"}, "hybrid", 2)
+    assert "**Follow-up questions**" in text and "stops early" in text
+    assert "**English only, for now**" in text

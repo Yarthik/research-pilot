@@ -13,12 +13,12 @@ from backend import ApiBackend, LocalBackend, get_backend  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 PLAN = {"sub_queries": ["LoRA"], "needs_web": False}
-ANSWER = {"answer": "LoRA uses rank decomposition matrices [1].", "cited_sources": [1]}
+ANSWER = {"answer": "LoRA trains a small number of parameters [1].", "cited_sources": [1]}
 
 
 @pytest.fixture(params=["local", "api"])
 def backend(request, loaded_retriever, fake_llm):
-    fake_llm.responses = {"ResearchPlan": [PLAN], "ContextGrade": [{"sufficient": True}], "Answer": [ANSWER]}
+    fake_llm.responses = {"ResearchPlan": [PLAN], "ContextGrade": [{"verdict": "sufficient"}], "Answer": [ANSWER]}
     if request.param == "local":
         return LocalBackend()
     from researchpilot.api.main import create_app
