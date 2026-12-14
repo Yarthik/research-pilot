@@ -254,6 +254,20 @@ ruff check . && ruff format --check .
 - Answer-quality numbers depend on the LLM judge; spot-check the per-question JSON before quoting them.
 - Ideas: semantic chunking, query-time metadata filters (per document), answer caching, a domain corpus such as FDA drug labels.
 
+## How I built this
+
+I built ResearchPilot with Claude Code (Anthropic) as an AI pair programmer, in reviewed stages, and tested each change on a preview deployment before merging it.
+
+My part: I set the scope and the architecture, ran and read the evaluations, reviewed every stage, and made the key calls. For example:
+
+- Hybrid search as the default, after the retrieval eval showed the cross-encoder reranker lowered MRR (0.83 → 0.69).
+- Hosting on Streamlit Community Cloud when Hugging Face Docker Spaces became a paid feature.
+- Private, per-session uploads instead of a read-only demo.
+- English only, for now.
+- Strict grounding over fluent answers: a sentence whose citation its passage doesn't support is dropped.
+
+Problems I found while testing led to fixes: a phone-header regression, sources shown out of order, a 160-page PDF whose question was answered without the file, a Hindi PDF in a legacy font that extracted as garbage and got an answer from the model's own knowledge, follow-up questions that lost their context, and pointless retries on out-of-scope questions.
+
 ## License
 
 MIT
