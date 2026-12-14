@@ -166,8 +166,13 @@ stays optional, as do Docker Compose and any container host.
    doesn't download and embed five PDFs (about 90 s here, 2-4 min expected on the free tier).
 6. Minor: a rate-limited visitor waits ~13 s before the friendly message (3 agent retries x 3 SDK
    retries). The daily-vs-per-minute wording depends on Groq's message text.
-7. Re-run the full answer eval (both configs, on separate days) with the three-way grader and refresh the
-   README tables; the tables predate it.
+7. Re-run the full answer eval with the three-way grader and refresh the README tables. In progress: the
+   1-round run finished on 2026-12-14 (`evals/results/answers_hybrid_1round.json`; October's runs are in
+   `evals/results/previous/`). Next, on another day: `JUDGE_PROVIDER=groq JUDGE_MODEL=qwen/qwen3.8-27b
+   python -m evals answers --rounds 2 --delay 30` (without the two variables the judge silently defaults to
+   the agent model), then `--compare-retry --update-readme`, rewrite the Findings/Caveats, re-run the
+   retrieval eval. Measured cost: 1 round ~2.6K agent + ~1.4K judge tokens per question (~75K + ~40K).
+   qwen on Groq also has a 1000 output-tokens-per-minute cap; the eval now waits out per-minute limits.
 8. A file over 20 MB attached in the composer is refused by Streamlit in the browser and the question goes
    without it (no server-side signal); raising the server cap would trade memory for this edge case.
 9. Multilingual support (multilingual embeddings, Unicode-aware keyword search, answers in the question's
