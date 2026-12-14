@@ -158,7 +158,14 @@ PER_MINUTE = (
 )
 
 
-@pytest.mark.parametrize("message, daily", [(DAILY, True), (PER_MINUTE, False)])
+OUTPUT_PER_MINUTE = (
+    "Request too large for model `qwen/qwen3.8-27b` in organization `org_secret` service tier `on_demand` on "
+    "output tokens per minute (OTPM): Limit 1000, Requested 1421. Need more tokens? Upgrade to Dev Tier today "
+    "at https://console.groq.com/settings/billing"
+)
+
+
+@pytest.mark.parametrize("message, daily", [(DAILY, True), (PER_MINUTE, False), (OUTPUT_PER_MINUTE, False)])
 def test_rate_limits_become_a_friendly_error_without_the_providers_text(message, daily):
     fake = FakeLLM(responses={"_Plan": [_rate_limit_error(message)]})
     with pytest.raises(llm.LLMRateLimitError) as caught:

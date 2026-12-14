@@ -123,6 +123,15 @@ def is_rate_limit(error: object) -> bool:
     return any(marker in str(error).lower() for marker in _RATE_LIMIT_MARKERS)
 
 
+MINUTE_WAIT = 65.0  # seconds: longer than a per-minute rate-limit window
+MINUTE_RETRIES = 2
+
+
+def _per_minute_limit(error: object) -> bool:
+    """True for a rate limit the provider lifts within a minute (LLMRateLimitError with daily=False)."""
+    return getattr(error, "daily", None) is False
+
+
 def _load_checkpoint(path: Path | None, meta: dict) -> tuple[list[dict], str | None]:
     """Rows already evaluated by an earlier run with the same configuration, and that run's date."""
     if path is None or not path.exists():
@@ -143,13 +152,16 @@ def run_answers(
     ask_fn=None,
     judge=None,
     checkpoint: Path | None = None,
+    minute_wait: float = MINUTE_WAIT,
 ) -> dict:
     """Run the agent and the judge on each question.
 
     With `checkpoint`, results are saved after every question and questions already in the file are
     skipped, so an interrupted run resumes where it stopped. A rate-limit or quota error (raised, or
     swallowed by an agent step and left in its trace) saves progress and raises QuotaExhausted
-    without recording the question, so quota trouble never shows up as a wrong answer.
+    without recording the question, so quota trouble never shows up as a wrong answer. A per-minute
+    limit (Groq's free tier also caps output tokens per minute, which a judge call's structured-output
+    fallbacks can use up within seconds) is first waited out, `minute_wait` seconds, twice at most.
     """
     from .judge import CORRECTNESS_PROMPT_VERSION, judge_correctness, judge_faithfulness
 
@@ -194,12 +206,22 @@ def run_answers(
         done_n = f"{len(rows)} of {len(dataset)} done"
         return QuotaExhausted(f"rate limit / quota reached at {row['id']} ({done_n}): {str(error)[:200]}")
 
+    def patiently(call):
+        for attempt in range(MINUTE_RETRIES + 1):
+            try:
+                return call()
+            except Exception as exc:
+                if attempt == MINUTE_RETRIES or not _per_minute_limit(exc):
+                    raise
+                print(f"    per-minute rate limit; waiting {minute_wait:.0f} s and trying again", flush=True)
+                time.sleep(minute_wait)
+
     for index, row in enumerate(dataset, start=1):
         if row["id"] in done:
             continue
         print(f"  [{index}/{len(dataset)}] {row['id']}: {row['question'][:70]}", flush=True)
         try:
-            result = ask_fn(row["question"], mode=mode, max_rounds=max_rounds)
+            result = patiently(lambda row=row: ask_fn(row["question"], mode=mode, max_rounds=max_rounds))
         except Exception as exc:
             if is_rate_limit(exc):
                 raise stop(row, exc) from exc
@@ -227,10 +249,16 @@ def run_answers(
         else:
             record["abstained"] = metrics.declined(result["answer"], result["insufficient"], record["cited"])
             try:
-                record["correctness"] = judge_correctness(judge, row["question"], row["reference"], result["answer"])
+                record["correctness"] = patiently(
+                    lambda row=row, result=result: judge_correctness(
+                        judge, row["question"], row["reference"], result["answer"]
+                    )
+                )
                 if result["citations"]:
-                    record["faithfulness"] = judge_faithfulness(
-                        judge, row["question"], result["answer"], result["citations"]
+                    record["faithfulness"] = patiently(
+                        lambda row=row, result=result: judge_faithfulness(
+                            judge, row["question"], result["answer"], result["citations"]
+                        )
                     )
                 elif not record["abstained"]:
                     record["faithfulness"] = {"score": 0.0, "claims": None, "unsupported": ["answer has no citations"]}

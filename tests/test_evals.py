@@ -309,6 +309,46 @@ def test_update_readme_replaces_only_the_marked_section(tmp_path):
     assert not update_readme("ANSWERS", "x", readme)
 
 
+def test_run_answers_waits_out_a_per_minute_limit_in_the_judge(fake_llm, tmp_path):
+    from researchpilot.llm import LLMRateLimitError
+
+    fake_llm.responses = {
+        "CorrectnessVerdict": [LLMRateLimitError(daily=False), {"verdict": "correct", "reason": "ok"}]
+    }
+    result = run_answers(DATA, ask_fn=_scripted_ask([]), judge=fake_llm, minute_wait=0)
+    assert result["complete"] is True and result["summary"]["errors"] == 0
+    assert all("judge_error" not in r for r in result["details"])
+    assert [name for name, _ in fake_llm.calls].count("CorrectnessVerdict") == 3  # q1 twice, q2 once
+
+
+def test_run_answers_waits_out_a_per_minute_limit_in_the_agent(fake_llm, tmp_path):
+    from researchpilot.llm import LLMRateLimitError
+
+    fake_llm.responses = {"CorrectnessVerdict": [{"verdict": "correct", "reason": "ok"}]}
+    calls = []
+
+    def ask(question, mode=None, max_rounds=None):
+        calls.append(question)
+        if len(calls) == 1:
+            raise LLMRateLimitError(daily=False)
+        return {"answer": "An answer.", "insufficient": False, "citations": [], "round": 1, "seconds": 0.1}
+
+    result = run_answers(DATA, ask_fn=ask, judge=fake_llm, minute_wait=0)
+    assert result["complete"] is True and calls[:2] == [DATA[0]["question"]] * 2
+
+
+@pytest.mark.parametrize("daily, attempts", [(False, 3), (True, 1)])
+def test_run_answers_stops_on_a_lasting_or_daily_limit_in_the_judge(fake_llm, tmp_path, daily, attempts):
+    from researchpilot.llm import LLMRateLimitError
+
+    fake_llm.responses = {"CorrectnessVerdict": [LLMRateLimitError(daily=daily)]}
+    checkpoint = tmp_path / "answers.json"
+    with pytest.raises(QuotaExhausted, match="q1"):
+        run_answers(DATA, ask_fn=_scripted_ask([]), judge=fake_llm, checkpoint=checkpoint, minute_wait=0)
+    assert [name for name, _ in fake_llm.calls].count("CorrectnessVerdict") == attempts
+    assert json.loads(checkpoint.read_text(encoding="utf-8"))["details"] == []
+
+
 def test_run_answers_stops_on_the_agents_own_rate_limit_error(fake_llm, tmp_path):
     from researchpilot.llm import LLMRateLimitError
 

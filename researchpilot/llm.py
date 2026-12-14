@@ -90,6 +90,8 @@ def is_config_error(exc: Exception) -> bool:
 
 RATE_LIMIT_NAMES = {"RateLimitError", "ResourceExhausted", "TooManyRequests"}
 _DAILY_MARKERS = ("per day", "(tpd)", "(rpd)", "daily", "insufficient_quota", "billing")
+# Groq's per-minute messages end with a link to its billing page, so they must win over "billing".
+_PER_MINUTE_MARKERS = ("per minute", "(tpm)", "(rpm)", "(otpm)", "(itpm)")
 
 
 def is_rate_limit_error(exc: Exception) -> bool:
@@ -104,7 +106,9 @@ def is_rate_limit_error(exc: Exception) -> bool:
 
 def _rate_limit_error(exc: Exception) -> LLMRateLimitError:
     text = str(exc)
-    daily = any(marker in text.lower() for marker in _DAILY_MARKERS)
+    lower = text.lower()
+    per_minute = any(marker in lower for marker in _PER_MINUTE_MARKERS)
+    daily = not per_minute and any(marker in lower for marker in _DAILY_MARKERS)
     return LLMRateLimitError(daily=daily, detail=f"{type(exc).__name__}: {text[:500]}")
 
 
