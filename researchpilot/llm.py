@@ -45,14 +45,15 @@ class LLMRateLimitError(RuntimeError):
 FATAL_LLM_ERRORS = (LLMConfigError, LLMRateLimitError)
 
 
-def make_llm(provider: str, model: str, temperature: float = 0.0):
+def make_llm(provider: str, model: str, temperature: float = 0.0, max_tokens: int | None = None):
     """Create a LangChain chat model for any supported provider."""
     try:
         from langchain.chat_models import init_chat_model
     except ImportError as exc:  # pragma: no cover - dependency missing
         raise LLMConfigError("langchain is not installed: pip install -r requirements.txt") from exc
+    extra = {"max_tokens": max_tokens} if max_tokens else {}
     try:
-        return init_chat_model(model, model_provider=provider, temperature=temperature)
+        return init_chat_model(model, model_provider=provider, temperature=temperature, **extra)
     except ImportError as exc:
         package = PROVIDER_PACKAGES.get(provider, f"the LangChain integration for '{provider}'")
         raise LLMConfigError(f"LLM provider '{provider}' needs {package}: pip install {package}") from exc

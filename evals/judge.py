@@ -63,12 +63,20 @@ List every factual claim the answer makes (ignore statements like "the sources d
 SCORES = {"correct": 1.0, "partially_correct": 0.5, "incorrect": 0.0}
 
 
+# Groq's free tier caps output tokens per minute (1000 for qwen3.8-27b) and refuses a request whose expected
+# output tops that ("Request too large ... reduce max_tokens"), at times even for a verdict a few hundred
+# tokens long; the run waits it out (evals.run). A stated max_tokens keeps the expected output within the cap.
+# The longest verdict seen is about 430 tokens, so the cap doesn't cut verdicts short.
+JUDGE_MAX_TOKENS = 1000
+
+
 def get_judge():
-    """Judge model: JUDGE_PROVIDER / JUDGE_MODEL, defaulting to the main LLM."""
+    """Judge model: JUDGE_PROVIDER / JUDGE_MODEL, defaulting to the main LLM; JUDGE_MAX_TOKENS caps a verdict."""
     s = get_settings()
     provider = os.environ.get("JUDGE_PROVIDER") or s.llm_provider
     model = os.environ.get("JUDGE_MODEL") or s.llm_model
-    return llm_module.make_llm(provider, model, temperature=0.0), f"{provider}/{model}"
+    max_tokens = int(os.environ.get("JUDGE_MAX_TOKENS") or JUDGE_MAX_TOKENS)
+    return llm_module.make_llm(provider, model, temperature=0.0, max_tokens=max_tokens), f"{provider}/{model}"
 
 
 def judge_correctness(judge, question: str, reference: str, answer: str) -> dict:

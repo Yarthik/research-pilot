@@ -309,6 +309,22 @@ def test_update_readme_replaces_only_the_marked_section(tmp_path):
     assert not update_readme("ANSWERS", "x", readme)
 
 
+@pytest.mark.parametrize("env, expected", [(None, 1000), ("600", 600)])
+def test_judge_caps_its_output_tokens(monkeypatch, env, expected):
+    from evals import judge as judge_module
+
+    made = {}
+    monkeypatch.setattr(judge_module.llm_module, "make_llm", lambda *a, **kw: made.update(kw) or object())
+    monkeypatch.setenv("JUDGE_PROVIDER", "groq")
+    monkeypatch.setenv("JUDGE_MODEL", "qwen/qwen3.8-27b")
+    if env:
+        monkeypatch.setenv("JUDGE_MAX_TOKENS", env)
+    else:
+        monkeypatch.delenv("JUDGE_MAX_TOKENS", raising=False)
+    _, name = judge_module.get_judge()
+    assert name == "groq/qwen/qwen3.8-27b" and made["max_tokens"] == expected
+
+
 def test_run_answers_waits_out_a_per_minute_limit_in_the_judge(fake_llm, tmp_path):
     from researchpilot.llm import LLMRateLimitError
 

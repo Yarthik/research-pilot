@@ -47,6 +47,13 @@ def test_transient_errors_pass_through():
         llm.structured(Dummy, fake).invoke("prompt")
 
 
+def test_make_llm_passes_max_tokens_only_when_given(monkeypatch):
+    pytest.importorskip("langchain_groq")
+    monkeypatch.setenv("GROQ_API_KEY", "dummy")  # no network call: the model is only constructed
+    assert llm.make_llm("groq", "qwen/qwen3.8-27b", max_tokens=1000).max_tokens == 1000
+    assert llm.make_llm("groq", "qwen/qwen3.8-27b").max_tokens is None
+
+
 def test_unknown_provider_gives_a_helpful_error():
     pytest.importorskip("langchain")
     with pytest.raises(llm.LLMConfigError):
