@@ -145,7 +145,7 @@ Review pass (2026-10-23, same branch `chat-context`; reviewed by the owner and m
   harness; phones and tablet as touch devices), `make_sheets.py`, the review file, a contact sheet, before/after
   sheets against the previous commit (a git worktree served on port 8605), WebKit and Firefox probes.
 
-**Tests:** 341 collected = 340 fast (`-m "not slow"`) + 1 slow; ruff clean (on main, 2026-12-14). Update when it changes.
+**Tests:** 351 collected = 350 fast (`-m "not slow"`) + 1 slow; ruff clean (on main, 2026-12-15). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets
@@ -165,14 +165,17 @@ stays optional, as do Docker Compose and any container host.
 5. Optional: ship the sample corpus's chunks and vectors as a snapshot, so a cold start or wake-up
    doesn't download and embed five PDFs (about 90 s here, 2-4 min expected on the free tier).
 6. Minor: a rate-limited visitor waits ~13 s before the friendly message (3 agent retries x 3 SDK
-   retries). The daily-vs-per-minute wording depends on Groq's message text.
-7. Re-run the full answer eval with the three-way grader and refresh the README tables. In progress: the
-   1-round run finished on 2026-12-14 (`evals/results/answers_hybrid_1round.json`; October's runs are in
-   `evals/results/previous/`). Next, on another day: `JUDGE_PROVIDER=groq JUDGE_MODEL=qwen/qwen3.8-27b
-   python -m evals answers --rounds 2 --delay 30` (without the two variables the judge silently defaults to
-   the agent model), then `--compare-retry --update-readme`, rewrite the Findings/Caveats, re-run the
-   retrieval eval. Measured cost: 1 round ~2.6K agent + ~1.4K judge tokens per question (~75K + ~40K).
-   qwen on Groq also has a 1000 output-tokens-per-minute cap; the eval now waits out per-minute limits.
+   retries). The daily-vs-per-minute wording depends on Groq's message text (per-minute markers such as
+   "(OTPM)" now win over "billing", which Groq's per-minute messages also contain).
+7. Done (2026-12-15): full answer eval re-run, README table and Findings refreshed. 1 round (2026-12-14) /
+   2 rounds (2026-12-15): correctness 90% / 94%, fully correct 84% / 92%, faithfulness 96.3% / 96.5%,
+   abstention 100%, false abstentions 4% (l5), retried 0% / 17.2% (re3, l5, c2, m2, u2). October's runs
+   are in `evals/results/previous/` (88% both). Retrieval eval identical per question. Always run with
+   `JUDGE_PROVIDER=groq JUDGE_MODEL=qwen/qwen3.8-27b` (without them the judge is the agent model).
+   Measured cost: ~75K agent tokens for 1 round, ~140K for 2, 40-60K judge tokens. qwen on Groq caps output
+   at 1000 tokens/minute: the judge states max_tokens=1000 (`JUDGE_MAX_TOKENS`), the eval waits out
+   per-minute limits (65 s, twice), and `llm._with_schema` falls back to JSON mode when qwen's reply fails
+   both JSON-schema mode and tool calling.
 8. A file over 20 MB attached in the composer is refused by Streamlit in the browser and the question goes
    without it (no server-side signal); raising the server cap would trade memory for this edge case.
 9. Multilingual support (multilingual embeddings, Unicode-aware keyword search, answers in the question's
@@ -196,7 +199,7 @@ so these parts have NOT yet run against the real libraries and need verifying fi
   the DEPLOY.md checklist hasn't been run on it yet). Hugging Face Docker Spaces now need a paid plan, so that path (Stage 6) is kept but is no longer the main one.
 
 Already verified: pure-Python logic (chunking, BM25, RRF, citations, evidence selection, agent
-nodes, CLI, metrics). Requires Python 3.12+; tested on 3.12.4 (3.14 is untested): 340 fast tests
+nodes, CLI, metrics). Requires Python 3.12+; tested on 3.12.4 (3.14 is untested): 350 fast tests
 (`pytest -m "not slow"`) and 1 slow test (`pytest -m slow`) pass, `ruff` is clean, and
 `requirements.txt` is pinned to the versions that ran. Verified against the real libraries in
 Stage 1: ChromaDB calls in `retrieval/vector_store.py`, FastEmbed embeddings and reranker (slow

@@ -1,7 +1,7 @@
 {
   "1 round (no retry)": {
     "meta": {
-      "date": "2026-10-09 13:14 UTC",
+      "date": "2026-12-14 10:48 UTC",
       "llm": "groq/openai/gpt-oss-120b",
       "embedding_model": "BAAI/bge-small-en-v1.5",
       "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2",
@@ -16,34 +16,34 @@
     "summary": {
       "questions": 29,
       "errors": 0,
-      "correctness": 0.88,
-      "fully_correct": 0.8,
-      "faithfulness": 0.9464,
+      "correctness": 0.9,
+      "fully_correct": 0.84,
+      "faithfulness": 0.9633,
       "answers_with_citations": 1.0,
       "invalid_citation_rate": 0.0,
       "false_abstention_rate": 0.04,
       "abstention_accuracy": 1.0,
       "retried": 0.0,
-      "latency_s_p50": 2.26,
-      "latency_s_p95": 4.53
+      "latency_s_p50": 2.37,
+      "latency_s_p95": 4.65
     },
     "details": [
       {
         "id": "t1",
         "type": "single",
-        "answer": "The base Transformer uses **8 attention heads**, and each head has a dimensionality of **64** (since dk = dv = dmodel/h = 64)[2].",
+        "answer": "The base Transformer model uses **8 attention heads**, and each head has a dimensionality of **64**\u202f[2].",
         "insufficient": false,
         "cited": [
           2
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 3.97,
+        "seconds": 4.65,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states 8 attention heads and a dimension of 64 per head, matching the reference.",
+          "reason": "The assistant's answer provides the exact number of attention head (8) and the head size (64) specified in the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -55,19 +55,21 @@
       {
         "id": "t2",
         "type": "single",
-        "answer": "The big Transformer achieved a BLEU score of **28.4** on the WMT\u202f2014 English\u2011to\u2011German translation task.",
+        "answer": "The big Transformer achieved a BLEU score of **28.4** on the WMT\u202f2014 English\u2011to\u2011German translation task [1][3][4].",
         "insufficient": false,
         "cited": [
-          1
+          1,
+          3,
+          4
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.92,
+        "seconds": 2.31,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states the 28.4 BLEU score for the big Transformer on WMT 2014 English-to-German, which is the key fact the question asks for.",
+          "reason": "The assistant correctly identifies the BLEU score of 28.4, which is the specific fact requested by the question.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -79,71 +81,70 @@
       {
         "id": "t3",
         "type": "single",
-        "answer": "In the Transformer the raw dot\u2011product between a query and a key has a variance that grows linearly with the key dimension\u202fd\u2096 (if the query and key components are independent with unit variance,\u202fVar(q\u00b7k)=d\u2096)[5]. As d\u2096 becomes large the dot\u2011products become large in magnitude, which drives the softmax into its saturated tails where the gradients are very small[1]. To keep the softmax in a region with stable gradients, the dot\u2011products are divided by \u221ad\u2096, i.e. scaled by 1/\u221ad\u2096, which normalises their variance to roughly\u202f1 and prevents the softmax from saturating[1]. This scaling is therefore introduced to counteract the effect of large\u2011dimensional dot\u2011products on the softmax.",
+        "answer": "The paper explains that without scaling, the dot products \\(q\\cdot k\\) grow in magnitude as the key dimension \\(d_k\\) increases (the sum of \\(d_k\\) independent unit\u2011variance components has variance \\(d_k\\)). Large dot\u2011product values drive the softmax into saturated regions where its gradients become extremely small, hindering learning. Dividing the dot products by \\(\\sqrt{d_k}\\) normalizes their scale, keeping the softmax in a region with healthier gradients and stable training [1].",
         "insufficient": false,
         "cited": [
-          5,
           1
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.82,
+        "seconds": 2.63,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The answer correctly states that large d_k makes dot products large in magnitude, pushing softmax into regions with very small gradients, and that scaling by 1/sqrt(d_k) counteracts this, matching the reference.",
+          "reason": "The assistant's answer correctly identifies that large dot products push the softmax into regions with small gradients and that scaling by 1/sqrt(d_k) counteracts this, which matches the key facts in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 0.8571,
+          "score": 0.7143,
           "claims": 7,
           "unsupported": [
-            "Scaling by 1/\u221ad_k normalises the variance of the dot-products to roughly 1"
+            "Large dot-product values hinder learning.",
+            "Dividing the dot products by sqrt(d_k) leads to stable training."
           ]
         }
       },
       {
         "id": "t4",
         "type": "single",
-        "answer": "The Transformer has no recurrence or convolution, so it supplies order information by **adding positional encodings to the token embeddings** at the bottom of the encoder and decoder stacks.  The encodings have the same dimensionality as the embeddings and are summed with them.  In the original model the encodings are fixed sinusoidal functions of the token\u2019s position:\n\n- \\(PE_{(pos,2i)} = \\sin\\big(pos / 10000^{2i/d_{model}}\\big)\\)\n- \\(PE_{(pos,2i+1)} = \\cos\\big(pos / 10000^{2i/d_{model}}\\big)\\)\n\nwhere *pos* is the token\u2019s position and *i* indexes the dimension.  Each dimension thus corresponds to a sinusoid of a different frequency, allowing the model to infer relative positions.  Learned positional embeddings can also be used, yielding similar performance.\n\n**Sources**: [3] describes the need to inject position information and the addition of positional encodings; [1] gives the sinusoidal formulation and notes the alternative learned embeddings.",
+        "answer": "The Transformer adds a positional encoding to each token embedding so the model knows each token\u2019s place in the sequence. In the original model the encoding is a fixed sinusoidal vector of the same dimensionality as the token embeddings, defined as:\n\n$$PE_{(pos,2i)} = \\sin\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right),\\quad PE_{(pos,2i+1)} = \\cos\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right)$$\n\nwhere *pos* is the token\u2019s position and *i* indexes the dimension. These sinusoid vectors are summed with the token embeddings before being fed to the encoder/decoder stacks. The paper also notes that learned positional embeddings can be used instead, yielding similar performance.[1]",
         "insufficient": false,
         "cited": [
-          3,
           1
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 3.87,
+        "seconds": 2.57,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The answer correctly states that the Transformer adds positional encodings to the input embeddings using sine and cosine functions of different frequencies, matching the reference.",
+          "reason": "The assistant's answer correctly identifies that the Transformer adds positional encodings to input embeddings using sine and cosine functions, which aligns perfectly with the key facts in the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 13,
+          "claims": 10,
           "unsupported": []
         }
       },
       {
         "id": "t5",
         "type": "single",
-        "answer": "The original Transformer was trained with the Adam optimizer (\u03b2\u2081\u202f=\u202f0.9, \u03b2\u2082\u202f=\u202f0.98, \u03b5\u202f=\u202f10\u207b\u2079) and a learning\u2011rate schedule that linearly increases the rate for the first\u202fwarmup_steps\u202fsteps (warmup_steps\u202f=\u202f4000) and then decays proportionally to the inverse square root of the step number: \\(\\text{lrate}=d_{model}^{-0.5}\\,\\min(step_{num}^{-0.5},\\,step_{num}\\,warmup_{steps}^{-1.5})\\).",
+        "answer": "The Transformer was trained using the Adam optimizer with $\\beta_1=0.9$, $\\beta_2=0.98$ and $\\epsilon=10^{-9}$.\nThe learning\u2011rate schedule varied the rate according to\n$$\\text{lrate}=d_{\\text{model}}^{-0.5}\\,\\min(\\text{step\\_num}^{-0.5},\\ \\text{step\\_num}\\,\\text{warmup\\_steps}^{-1.5})$$\nwhich corresponds to a linear increase for the first *warmup_steps*\u202f=\u202f4000 steps and thereafter a decay proportional to the inverse square root of the step number [3].",
         "insufficient": false,
         "cited": [
           3
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.1,
+        "seconds": 2.45,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly identifies the Adam optimizer with the exact hyperparameters (\u03b2\u2081=0.9, \u03b2\u2082=0.98, \u03b5=1e-9) and the learning rate schedule (linear warmup for 4000 steps followed by inverse square root decay), matching all key facts in the reference.",
+          "reason": "The assistant correctly identifies the Adam optimizer with the exact hyperparameters (beta1=0.9, beta2=0.98, epsilon=1e-9) and accurately describes the learning rate schedule as a linear warmup for 4000 steps followed by inverse square root decay, matching the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -155,59 +156,60 @@
       {
         "id": "r1",
         "type": "single",
-        "answer": "RAG\u2011Sequence and RAG\u2011Token are two variants of Retrieval\u2011Augmented Generation that differ in how they treat the retrieved documents when generating text.\n\n* **RAG\u2011Sequence** \u2013 The model retrieves a set of top\u2011K passages and treats each passage as a single latent variable for the whole output. The same retrieved document is used to generate every token of the target sequence, and the probability of the full sequence is obtained by marginalising over the K documents (a top\u2011K approximation)\u202f[2][4].\n* **RAG\u2011Token** \u2013 Instead of fixing one document for the entire output, the model can draw a different latent document for each target token. For every token it marginalises over the K retrieved passages, allowing the generator to pull information from several documents within a single answer\u202f[2][4][1].\n\n**Key differences**\n1. **Document conditioning** \u2013 RAG\u2011Sequence conditions the whole sequence on one document; RAG\u2011Token conditions each token on potentially a different document.\n2. **Marginalisation** \u2013 RAG\u2011Sequence marginalises at the sequence level; RAG\u2011Token marginalises at the token level.\n3. **Decoding** \u2013 Because RAG\u2011Sequence\u2019s likelihood does not factor into per\u2011token terms, it cannot be decoded with a single beam search and requires special decoding strategies; RAG\u2011Token behaves like a standard autoregressive generator and can be decoded with ordinary beam search\u202f[6].\n\nThus, RAG\u2011Sequence uses a single retrieved passage for an entire answer, while RAG\u2011Token flexibly selects among retrieved passages for each token, leading to different inference and decoding procedures.",
+        "answer": "**RAG\u2011Sequence** and **RAG\u2011Token** are two variants of Retrieval\u2011Augmented Generation that differ in how they treat the retrieved documents when generating text.\n\n- **RAG\u2011Sequence**: The model selects a set of top\u2011K retrieved documents, treats each document as a single latent variable, and uses the *same* document to generate the entire output sequence. The probability of the whole sequence $p(y\\mid x)$ is obtained by marginalising over the retrieved documents as a whole\u202f[1][5]. Because the likelihood does not decompose token\u2011by\u2011token, RAG\u2011Sequence cannot be decoded with a standard beam search; it requires a special decoding procedure\u202f[5].\n\n- **RAG\u2011Token**: The model also retrieves top\u2011K documents, but it allows a *different* document to influence each target token. For every token $y_i$, the generator computes a distribution conditioned on each retrieved document and then marginalises over the documents before moving to the next token\u202f[2][5]. This yields a per\u2011token transition probability that can be plugged into a conventional beam decoder\u202f[5].\n\n**Key differences**:\n1. **Document usage** \u2013 RAG\u2011Sequence uses one document for the whole sequence; RAG\u2011Token can switch documents between tokens.\n2. **Probability factorisation** \u2013 RAG\u2011Sequence\u2019s likelihood is not token\u2011wise, while RAG\u2011Token\u2019s does factorise per token.\n3. **Decoding** \u2013 RAG\u2011Token can be decoded with standard beam search; RAG\u2011Sequence requires a separate decoding strategy (e.g., thorough or fast decoding) because its likelihood does not break into per\u2011token terms\u202f[5].",
         "insufficient": false,
         "cited": [
-          2,
-          4,
           1,
-          6
+          5,
+          2
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.95,
+        "seconds": 2.23,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states that RAG-Sequence uses the same retrieved document for the whole output sequence while RAG-Token can use a different document for each token, matching the reference.",
+          "reason": "The assistant correctly identifies that RAG-Sequence uses the same document for the entire output sequence while RAG-Token allows a different document for each token, which fully aligns with the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 1.0,
-          "claims": 16,
-          "unsupported": []
+          "score": 0.9474,
+          "claims": 19,
+          "unsupported": [
+            "RAG-Sequence's separate decoding strategy includes 'thorough or fast decoding'"
+          ]
         }
       },
       {
         "id": "r2",
         "type": "single",
-        "answer": "The RAG model couples the Dense Passage Retriever (DPR) as its retriever with a pre\u2011trained seq2seq transformer \u2013 specifically BART \u2013 as its generator [4][5].",
+        "answer": "The RAG model combines the **Dense Passage Retriever (DPR)** as its retriever and the **BART** seq2seq model as its generator[1][4].",
         "insufficient": false,
         "cited": [
-          4,
-          5
+          1,
+          4
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.78,
+        "seconds": 1.91,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly identifies both the Dense Passage Retriever (DPR) as the retriever and BART as the generator, matching the reference answer.",
+          "reason": "The assistant correctly identifies the Dense Passage Retriever (DPR) as the retriever and the BART seq2seq model as the generator, which matches the key facts in the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 3,
+          "claims": 2,
           "unsupported": []
         }
       },
       {
         "id": "r3",
         "type": "single",
-        "answer": "RAG\u2019s retriever pulls passages from a non\u2011parametric knowledge base that consists of a single Wikipedia dump (the December\u202f2018 dump).  For indexing, each Wikipedia article is broken into disjoint 100\u2011word chunks, producing roughly 21\u202fmillion separate documents that the retriever can select from.\n\n[1]",
+        "answer": "RAG retrieves its non\u2011parametric knowledge from a single Wikipedia dump.  Each Wikipedia article in that dump is divided into disjoint 100\u2011word chunks, producing about 21\u202fmillion separate documents that serve as the retrieval corpus [1].",
         "insufficient": false,
         "cited": [
           1
@@ -217,35 +219,34 @@
         "seconds": 1.94,
         "abstained": false,
         "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The assistant correctly identifies the December 2018 Wikipedia dump as the knowledge source and accurately describes the splitting into disjoint 100-word chunks yielding about 21 million documents, matching all key facts in the reference.",
+          "verdict": "partially_correct",
+          "score": 0.5,
+          "reason": "The assistant correctly identifies the knowledge source as a Wikipedia dump and the splitting method as disjoint 100-word chunks, which are the key facts requested, although it omits the specific date (December 2018) and indexing method (FAISS) mentioned in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 6,
+          "claims": 4,
           "unsupported": []
         }
       },
       {
         "id": "r4",
         "type": "single",
-        "answer": "A RAG model\u2019s knowledge can be refreshed simply by swapping out its non\u2011parametric memory \u2013 the external document index used by the retriever \u2013 with a newer index.  Because the generator accesses retrieved passages at inference time, replacing (or \u201chot\u2011swapping\u201d) the retrieval index updates the factual content the model sees without any further training of the parametric components [1][4][5].",
+        "answer": "The knowledge of a RAG model can be refreshed by swapping out its external retrieval index for a newer one that contains updated documents; this \u201cindex hot\u2011swapping\u201d lets the model access up\u2011to\u2011date information at test time without any retraining of its parametric components [1][5].",
         "insufficient": false,
         "cited": [
           1,
-          4,
           5
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.79,
+        "seconds": 2.08,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly identifies that a RAG model's knowledge can be updated by swapping its non-parametric memory (the document index) without retraining, which matches the reference answer.",
+          "reason": "The assistant's answer correctly identifies that the knowledge can be updated by swapping the external retrieval index (non-parametric memory) without retraining, which aligns perfectly with the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -257,19 +258,19 @@
       {
         "id": "re1",
         "type": "single",
-        "answer": "The ReAct prompting approach instructs a language model to output **both verbal reasoning traces and concrete actions**, interleaved with each other as it works through a task[4].",
+        "answer": "ReAct prompting makes a language model generate an interleaved sequence of verbal reasoning traces and concrete actions for a task\u202f[4].",
         "insufficient": false,
         "cited": [
           4
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.38,
+        "seconds": 2.19,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states that ReAct makes the model generate verbal reasoning traces and concrete actions in an interleaved manner, matching the key facts in the reference.",
+          "reason": "The assistant correctly identifies that ReAct generates interleaved reasoning traces and actions, which covers the core facts of the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -281,72 +282,19 @@
       {
         "id": "re2",
         "type": "single",
-        "answer": "ReAct was evaluated on four benchmarks: the multi\u2011hop question\u2011answering dataset HotpotQA, the fact\u2011verification dataset FEVER, and two interactive decision\u2011making environments, ALFWorld and WebShop[1].",
+        "answer": "ReAct was evaluated on the following benchmarks: HotpotQA, FEVER, ALFWorld, and WebShop\u202f[1].",
         "insufficient": false,
         "cited": [
           1
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.5,
+        "seconds": 2.29,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant's answer lists all four benchmarks (HotpotQA, FEVER, ALFWorld, WebShop) and correctly categorizes them, matching the reference answer.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 0.8889,
-          "claims": 9,
-          "unsupported": [
-            "HotpotQA is a multi-hop question-answering dataset"
-          ]
-        }
-      },
-      {
-        "id": "re3",
-        "type": "single",
-        "answer": "For knowledge\u2011intensive tasks such as HotpotQA, ReAct interacts with a **Wikipedia API** to retrieve up\u2011to\u2011date information from the web[4].  The sources do not list the specific actions (e.g., search, lookup, browse) that ReAct can perform with this tool, so that part of the answer is missing.",
-        "insufficient": false,
-        "cited": [
-          4
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 2.11,
-        "abstained": false,
-        "correctness": {
-          "verdict": "partially_correct",
-          "score": 0.5,
-          "reason": "The assistant correctly identifies the Wikipedia API as the tool, but fails to list the specific actions (search, lookup, finish) that the question asks about, explicitly stating that part is missing.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 0.6667,
-          "claims": 3,
-          "unsupported": [
-            "ReAct retrieves up-to-date information from the web"
-          ]
-        }
-      },
-      {
-        "id": "re4",
-        "type": "single",
-        "answer": "ReAct achieved an absolute success\u2011rate gain of **34\u202f% on ALFWorld** and **10\u202f% on WebShop** compared with the best imitation\u2011learning or reinforcement\u2011learning baselines.\n\n- ALFWorld: ReAct\u2019s one\u2011 or two\u2011shot prompting outperformed IL/RL methods by 34\u202f% in success rate[1].\n- WebShop: ReAct\u2019s prompting gave a 10\u202f% absolute improvement over the prior best IL/RL success rate[1][6].",
-        "insufficient": false,
-        "cited": [
-          1,
-          6
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 2.79,
-        "abstained": false,
-        "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The assistant's answer correctly states the 34% improvement on ALFWorld and 10% on WebShop, matching the reference answer's key facts.",
+          "reason": "The assistant's answer lists all four benchmarks mentioned in the reference (HotpotQA, FEVER, ALFWorld, and WebShop), fully addressing the question.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -356,53 +304,99 @@
         }
       },
       {
-        "id": "l1",
+        "id": "re3",
         "type": "single",
-        "answer": "LoRA reduces the number of trainable parameters by **freezing the original pretrained weights** and **adding only low\u2011rank \u201cadapter\u201d matrices** to each Transformer layer.  Instead of updating the full weight matrix \\(W\\) (which has \\(d\\times d\\) parameters), LoRA re\u2011parameterises it as \\(W = W_{0} + BA\\), where \\(W_{0}\\) is kept fixed and \\(A\\in\\mathbb{R}^{d\\times r}\\) and \\(B\\in\\mathbb{R}^{r\\times d}\\) are trainable with a small rank \\(r\\) (often \\(r\\ll d\\)).  Only the entries of \\(A\\) and \\(B\\) are learned, so the number of trainable parameters is reduced from \\(d^{2}\\) to roughly \\(2dr\\).  In practice this yields reductions of up to **10,000\u2011fold** in trainable parameters and cuts GPU memory use by a factor of three, while keeping inference latency unchanged because the final weight \\(W\\) can be pre\u2011computed as \\(W_{0}+BA\\) [1][2][3].  The method is typically applied to a subset of weights (e.g., the attention matrices) while freezing the MLP modules, further improving parameter efficiency [4].",
+        "answer": "ReAct uses a **Wikipedia API** as its external knowledge tool for knowledge\u2011intensive tasks such as HotpotQA.  By calling this API it can **retrieve information** from Wikipedia to support its reasoning, and it can use its internal reasoning to decide what to retrieve next[3][7].",
+        "insufficient": false,
+        "cited": [
+          3,
+          7
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 2.49,
+        "abstained": false,
+        "correctness": {
+          "verdict": "partially_correct",
+          "score": 0.5,
+          "reason": "The assistant correctly identifies the tool (Wikipedia API) but fails to list the specific actions (search, lookup, finish) required by the question.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 3,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "re4",
+        "type": "single",
+        "answer": "ReAct achieved an absolute success\u2011rate gain of **34\u202f% on ALFWorld** and **10\u202f% on WebShop** compared to the best imitation\u2011learning or reinforcement\u2011learning baselines.",
         "insufficient": false,
         "cited": [
           1,
           2,
-          3,
-          4
+          6
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 7.41,
+        "seconds": 2.48,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The answer correctly states that LoRA freezes pretrained weights and injects trainable low-rank matrices (W0 + BA with r << d) into Transformer layers, matching all key facts in the reference.",
+          "reason": "The assistant's answer correctly identifies the specific improvement percentages (34% on ALFWorld and 10% on WebShop) as stated in the reference, fully addressing the question.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 0.75,
-          "claims": 16,
-          "unsupported": [
-            "A is a matrix of dimension d\u00d7r and B is a matrix of dimension r\u00d7d",
-            "The rank r is small, often r << d",
-            "The number of trainable parameters is reduced from d\u00b2 to roughly 2dr",
-            "LoRA keeps inference latency unchanged because the final weight W can be pre-computed as W0 + BA"
-          ]
+          "score": 1.0,
+          "claims": 2,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "l1",
+        "type": "single",
+        "answer": "LoRA reduces trainable parameters by **freezing the original pretrained weights** and **injecting small, trainable low\u2011rank matrices (often denoted A and B) into each Transformer layer**. Only these low\u2011rank matrices are updated during downstream adaptation, while the large weight matrices remain fixed. Because the rank\u2011decomposition matrices have far fewer elements than the full weight matrices, the total number of parameters that need to be learned drops dramatically \u2013 the paper reports up to a **10,000\u2011fold reduction** in trainable parameters compared to full fine\u2011tuning [1][2]. This approach can be applied to selected weight matrices (e.g., the attention matrices) to further limit the parameter count [4], and the training process involves updating only A and B, not the full model parameters [3].",
+        "insufficient": false,
+        "cited": [
+          1,
+          2,
+          4,
+          3
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 2.21,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer correctly identifies that LoRA freezes pre-trained weights and injects trainable low-rank matrices into Transformer layers, which aligns perfectly with the key facts in the reference answer.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 10,
+          "unsupported": []
         }
       },
       {
         "id": "l2",
         "type": "single",
-        "answer": "LoRA cuts the number of trainable parameters for GPT\u20113\u202f175B by about **10,000\u202f\u00d7** and lowers the GPU memory needed for fine\u2011tuning by roughly **3\u202f\u00d7** compared with full fine\u2011tuning.",
+        "answer": "LoRA reduces the number of trainable parameters by about **10,000\u2011fold** and cuts the GPU memory needed for training by roughly **3\u2011fold** compared with fully fine\u2011tuning GPT\u20113\u202f175B[1]",
         "insufficient": false,
         "cited": [
           1
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.58,
+        "seconds": 2.53,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant's answer matches the reference exactly, stating a 10,000x reduction in trainable parameters and a 3x reduction in GPU memory.",
+          "reason": "The assistant's answer correctly states that LoRA reduces trainable parameters by about 10,000 times and GPU memory by about 3 times, which matches the reference answer exactly.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -414,7 +408,7 @@
       {
         "id": "l3",
         "type": "single",
-        "answer": "LoRA does **not** add inference latency relative to a fully fine\u2011tuned model.  The low\u2011rank update matrices (\u202fB\u202fA\u202f) are merged with the frozen pretrained weight matrix (\u202fW\u2080\u202f) after training, so the deployed model uses a single weight matrix\u202fW\u202f=\u202fW\u2080\u202f+\u202fBA\u202fand runs exactly the same forward\u2011pass computation as a model that was fine\u2011tuned end\u2011to\u2011end.  By construction this yields \u201cno additional inference latency\u201d compared with full fine\u2011tuning[1][3][4].",
+        "answer": "No. LoRA does **not** add inference latency compared with a fully fine\u2011tuned model. The low\u2011rank adaptation matrices can be merged with the frozen pretrained weights (e.g., storing \\(W = W_0 + BA\\)) so that inference uses the same weight matrix as a fully fine\u2011tuned model, resulting in *no additional inference latency* by construction [1][3][4].",
         "insufficient": false,
         "cited": [
           1,
@@ -428,49 +422,51 @@
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states that LoRA does not add inference latency because the low-rank matrices are merged into the frozen weights (W = W0 + BA), matching the reference answer.",
+          "reason": "The assistant correctly states that LoRA does not add inference latency because the low-rank matrices can be merged into the frozen weights (W = W0 + BA), matching the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 5,
+          "claims": 4,
           "unsupported": []
         }
       },
       {
         "id": "l4",
         "type": "single",
-        "answer": "In its experiments the LoRA paper applies low\u2011rank adapters only to the self\u2011attention projection matrices for the query and value streams \u2013 i.e., the weight matrices **Wq** and **Wv** \u2013 while keeping the other attention matrices (Wk, Wo) and the MLP layers frozen[2][1].",
+        "answer": "In its experiments the LoRA paper primarily adapts the query and value projection matrices of the self\u2011attention module, i.e., $W_{q}$ and $W_{v}$, while keeping the other Transformer weights frozen.[2][4]",
         "insufficient": false,
         "cited": [
           2,
-          1
+          4
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.77,
+        "seconds": 2.88,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The answer correctly identifies that LoRA adapts the attention weight matrices (specifically Wq and Wv) and freezes the MLP modules, matching the reference.",
+          "reason": "The answer correctly identifies that LoRA adapts the query and value projection matrices (Wq and Wv) of the attention module while freezing the other weights, which matches the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 1.0,
-          "claims": 3,
-          "unsupported": []
+          "score": 0.5,
+          "claims": 2,
+          "unsupported": [
+            "The LoRA paper keeps the other Transformer weights frozen."
+          ]
         }
       },
       {
         "id": "l5",
         "type": "single",
-        "answer": "The provided sources do not contain information about how the LoRA matrices\u202fA\u202fand\u202fB are initialized.",
+        "answer": "The provided sources do not contain any information about how the LoRA matrices A and B are initialized.",
         "insufficient": true,
         "cited": [],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.5,
+        "seconds": 1.38,
         "abstained": true,
         "correctness": {
           "verdict": "incorrect",
@@ -482,20 +478,73 @@
       {
         "id": "c1",
         "type": "single",
-        "answer": "Chain\u2011of\u2011thought prompting is a prompting technique that supplies a few\u2011shot prompt containing examples of the form\u202f\u27e8input, **chain of thought**, output\u27e9, where the **chain of thought** is a series of intermediate natural\u2011language reasoning steps that lead to the final answer. By providing these step\u2011by\u2011step demonstrations, the model is induced to generate its own intermediate reasoning before producing the final output, which improves performance on complex reasoning tasks.\n\nSources: [4][5]",
+        "answer": "Chain\u2011of\u2011thought prompting is a prompting technique for large language models in which the prompt includes a few examples that show a *chain of thought* \u2013 i.e., a series of intermediate reasoning steps \u2013 so that the model is induced to generate its own step\u2011by\u2011step reasoning when solving a problem.  By providing these demonstrations, the method elicits reasoning behavior from an off\u2011the\u2011shelf model without any fine\u2011tuning and can markedly improve performance on challenging tasks such as arithmetic, commonsense, and symbolic reasoning, especially when the task requires complex, multi\u2011step reasoning [5][3][4].",
         "insufficient": false,
         "cited": [
+          5,
+          3,
+          4
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 2.8,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer accurately describes chain-of-thought prompting as using few-shot examples with intermediate reasoning steps to elicit step-by-step reasoning, which aligns perfectly with the reference answer.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 7,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "c2",
+        "type": "single",
+        "answer": "PaLM 540B, when used with chain\u2011of\u2011thought prompting, achieved a new state\u2011of\u2011the\u2011art solve rate on the GSM8K math word\u2011problem benchmark.",
+        "insufficient": false,
+        "cited": [
+          2,
+          3
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 2.37,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant correctly states that PaLM 540B with chain-of-thought prompting achieved state-of-the-art performance on GSM8K, which is the key fact from the reference.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 1,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "c3",
+        "type": "single",
+        "answer": "The benefit of chain\u2011of\u2011thought prompting is an emergent property of model scale. Small models receive little or no performance boost, whereas models of roughly\u202f100\u202fB parameters start to show gains, and the improvement grows with larger models, reaching its largest magnitude for the biggest models (e.g., PaLM\u202f540\u202fB) where CoT yields dramatic scaling advantages over standard prompting.[2][3][4][5]",
+        "insufficient": false,
+        "cited": [
+          2,
+          3,
           4,
           5
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.62,
+        "seconds": 2.47,
         "abstained": false,
         "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The assistant's answer accurately captures all key facts from the reference: few-shot exemplars, intermediate natural-language reasoning steps, and eliciting step-by-step reasoning.",
+          "verdict": "partially_correct",
+          "score": 0.5,
+          "reason": "The answer correctly identifies CoT as an emergent ability that helps around 100B parameters, but it omits the key fact that CoT can hurt smaller models, instead saying they receive \"little or no performance boost.\"",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -505,172 +554,120 @@
         }
       },
       {
-        "id": "c2",
-        "type": "single",
-        "answer": "According to the paper, PaLM\u202f540B with chain\u2011of\u2011thought prompting achieved a new state\u2011of\u2011the\u2011art result on the GSM8K math word\u2011problem benchmark, surpassing the prior supervised best. The exact solve\u2011rate percentage is shown in Figure\u202f4 of the paper, but the numeric value is not given in the text excerpts provided.\n\n* The paper states that \u201cPaLM\u202f540B uses chain\u2011of\u2011thought prompting to achieve new state\u2011of\u2011the\u2011art performance on the GSM8K benchmark\u201d [3][2].\n* It also notes that \u201cperformance more than doubled for the largest GPT and PaLM models\u201d on GSM8K [5].\n\nThus, the answer is that PaLM\u202f540B with chain\u2011of\u2011thought prompting achieved a new state\u2011of\u2011the\u2011art performance on GSM8K, but the precise solve\u2011rate figure is not available in the supplied sources.",
-        "insufficient": true,
-        "cited": [
-          3,
-          2,
-          5
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 3.89,
-        "abstained": false,
-        "correctness": {
-          "verdict": "partially_correct",
-          "score": 0.5,
-          "reason": "The answer correctly states that PaLM 540B with chain-of-thought prompting achieved state-of-the-art performance on GSM8K, but it omits the key detail from the reference that it surpassed even fine-tuned GPT-3 with a verifier using only eight chain-of-thought exemplars.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 1.0,
-          "claims": 4,
-          "unsupported": []
-        }
-      },
-      {
-        "id": "c3",
-        "type": "single",
-        "answer": "Chain\u2011of\u2011thought (CoT) prompting does not help small language models, but becomes beneficial once the model reaches roughly 100\u202fbillion parameters.  In models below this scale CoT gives little or no performance gain, while models of ~100\u202fB and larger show clear improvements over standard prompting, and the gains grow with size \u2013 the largest models (e.g., PaLM\u202f540\u202fB) exhibit the biggest jumps in accuracy compared with standard prompting[2].  This pattern reflects an emergent ability of CoT that appears only at sufficient scale and leads to dramatically increasing scaling curves for many reasoning tasks[4].",
-        "insufficient": false,
-        "cited": [
-          2,
-          4
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 1.87,
-        "abstained": false,
-        "correctness": {
-          "verdict": "partially_correct",
-          "score": 0.5,
-          "reason": "The answer correctly identifies CoT as an emergent ability that helps only at ~100B parameters, but it omits the key fact that CoT can hurt smaller models, stating only that it gives \"little or no performance gain.\"",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 0.875,
-          "claims": 8,
-          "unsupported": [
-            "The largest models (e.g., PaLM 540B) exhibit the biggest jumps in accuracy compared with standard prompting"
-          ]
-        }
-      },
-      {
         "id": "m1",
         "type": "multi",
-        "answer": "**ReAct** and **chain\u2011of\u2011thought (CoT) prompting** are two distinct ways of getting large language models to reason, but they differ in purpose, mechanism, and empirical behavior.\n\n| Aspect | ReAct | Chain\u2011of\u2011thought |\n|--------|-------|-------------------|\n| **Core idea** | Synergizes *reasoning* with *acting*: the model interleaves internal reasoning steps with external actions (e.g., API calls, environment interactions) to solve tasks. | Elicits a *chain of natural\u2011language reasoning steps* that lead to the final answer, without any explicit action component. [4]\n| **Typical prompt format** | Prompts contain both thought traces and action commands, producing a trajectory that can be inspected and diagnosed. | Prompts consist of triples \u27e8input, chain\u2011of\u2011thought, output\u27e9, where the chain\u2011of\u2011thought is a series of intermediate reasoning sentences. [4]\n| **Reasoning style** | Includes high\u2011level goal decomposition and commonsense reasoning that guide when sub\u2011goals are finished and what to do next. This internal reasoning is coupled with external feedback from actions. [1] | Purely internal, step\u2011by\u2011step linguistic reasoning; the model generates a linear sequence of thoughts before the answer. [2]\n| **Interaction with environment** | Designed to *act* in external environments (e.g., web, simulated worlds). This enables the model to retrieve information or manipulate objects, but also raises safety concerns. [9]\n| **Performance vs. other prompting** | Outperforms an IM\u2011style (internal\u2011memory) prompting baseline (71\u202f% vs\u202f53\u202f% success) and works across model families (PaLM\u2011540B and GPT\u20113). [1][3] | Improves dramatically over standard prompting on arithmetic, commonsense, and symbolic benchmarks, especially as model size grows; it yields upward\u2011scaling curves where standard prompting is flat. [2][8]\n| **Generalization** | Handles tasks that require external knowledge access and sub\u2011goal tracking; benefits from combining internal knowledge with external actions. [5][7]\n| **OOD / length generalization** | Not explicitly reported in the sources. | Facilitates out\u2011of\u2011distribution generalization to longer reasoning chains and to tasks requiring symbolic reasoning. [2][10]\n| **Finetuning vs. prompting** | When finetuned, ReAct surpasses standard and CoT finetuning, learning to both reason and act more effectively. [5][7]\n| **Robustness to few\u2011shot exemplars** | Not discussed. | Robust to the number of few\u2011shot examples; improvements persist across different exemplar counts. [6]\n\n**Summary**: ReAct extends prompting by coupling reasoning with concrete actions, enabling models to interact with external tools and environments and to decompose goals hierarchically. Chain\u2011of\u2011thought prompting, by contrast, focuses solely on eliciting multi\u2011step internal reasoning expressed in natural language, leading to strong scaling benefits and better OOD generalization but without any action capability.\n\n**What the sources do not cover**: Direct quantitative comparison of ReAct and CoT on the same tasks, detailed analysis of their relative sample efficiency, and any limitations of CoT related to acting or external feedback are not provided in the cited material.",
+        "answer": "ReAct and chain\u2011of\u2011thought (CoT) prompting are both techniques for eliciting reasoning in large language models, but they differ in scope and reported strengths.\n\n**ReAct**\n- Combines *reasoning* with *acting*: the model generates both internal thoughts and external actions to interact with environments such as ALFWorld\u202f[1].\n- Shows higher success rates than an IM\u2011style prompting that lacks high\u2011level goal decomposition and commonsense reasoning, e.g., 71\u202f% vs\u202f53\u202f% overall success\u202f[1].\n- Works across model families; GPT\u20113 (text\u2011davinci\u2011002) outperforms PaLM\u2011540B on HotpotQA and ALFWorld, indicating the method is effective for different large language models\u202f[3].\n- When finetuned, ReAct outperforms standard prompting and CoT finetuning, achieving better knowledge\u2011reasoning and act\u2011based skills, whereas standard or CoT finetuning mainly memorises facts\u202f[5][7].\n- Produces more interpretable, diagnosable, and controllable task\u2011solving trajectories, though coupling models to an action space raises safety concerns\u202f[9].\n\n**Chain\u2011of\u2011thought (CoT) prompting**\n- Involves a prompt that includes a *chain of thought*: a series of intermediate natural\u2011language reasoning steps leading to the final answer\u202f[4].\n- Improves performance on arithmetic, commonsense, and symbolic reasoning benchmarks, often dramatically compared with standard prompting\u202f[4][10].\n- Enables out\u2011of\u2011distribution (OOD) generalisation to longer reasoning sequences and shows robust scaling benefits as model size increases\u202f[2][10].\n- Benefits are emergent with sufficient model scale; performance gains appear only for models large enough (e.g., \u2265100\u202fB parameters)\u202f[8].\n- The improvement of CoT over standard prompting remains robust to the number of few\u2011shot exemplars in the prompt\u202f[6].\n\n**Key comparison**\n- **Scope**: ReAct integrates *action* execution with reasoning, targeting interactive tasks; CoT focuses solely on *internal* multi\u2011step reasoning.\n- **Performance drivers**: ReAct\u2019s gains stem from high\u2011level goal decomposition and external knowledge access, while CoT\u2019s gains arise from emergent reasoning abilities that scale with model size.\n- **Model dependence**: ReAct shows cross\u2011model effectiveness and benefits from finetuning; CoT\u2019s effectiveness is tied to model scale and works with off\u2011the\u2011shelf prompting.\n- **Interpretability & safety**: ReAct yields more interpretable trajectories but introduces potential safety risks from actions; CoT improves reasoning accuracy without action\u2011related risks.",
         "insufficient": false,
         "cited": [
-          4,
           1,
-          2,
-          9,
           3,
-          8,
           5,
           7,
+          9,
+          4,
           10,
+          2,
+          8,
           6
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 4.53,
+        "seconds": 3.95,
         "abstained": false,
         "correctness": {
-          "verdict": "partially_correct",
-          "score": 0.5,
-          "reason": "The answer correctly contrasts ReAct's interleaving of reasoning with external actions against CoT's purely internal reasoning, but it omits the reference's key point that CoT's reliance on internal knowledge can lead to hallucination.",
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer correctly identifies that ReAct integrates reasoning with external actions while CoT relies on internal reasoning, which aligns with the key facts in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 1.0,
-          "claims": 17,
-          "unsupported": []
+          "score": 0.9565,
+          "claims": 23,
+          "unsupported": [
+            "CoT improves reasoning accuracy without action-related risks."
+          ]
         }
       },
       {
         "id": "m2",
         "type": "multi",
-        "answer": "LoRA adapts a frozen pre\u2011trained model by injecting trainable low\u2011rank matrices (A and B) that are added to the original weight matrices, so only the small\u2011rank updates are learned while the original parameters stay unchanged [1]. In contrast, Retrieval\u2011Augmented Generation (RAG) adapts a pre\u2011trained seq2seq model by coupling it with an external, non\u2011parametric memory (a dense vector index of Wikipedia) and a neural retriever; the generation is conditioned on passages retrieved from this memory, effectively augmenting the model with retrieved information rather than modifying its internal weights [2][3].",
+        "answer": "RAG adapts a pre\u2011trained seq2seq model by fine\u2011tuning its parameters **and** attaching an external non\u2011parametric memory (a dense vector index of Wikipedia) that is queried at generation time; the retrieved passages can be conditioned on for the whole output or per token, and the retrieval index can be swapped without further model retraining [1][3].\n\nLoRA adapts a pre\u2011trained model in a different way: it **freezes** the original weights and injects small trainable low\u2011rank matrices (A and B) into each Transformer layer, so only these added parameters are updated during downstream training, dramatically reducing the number of trainable parameters while leaving the base model unchanged [4][2].",
         "insufficient": false,
         "cited": [
           1,
-          2,
-          3
+          3,
+          4,
+          2
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.38,
+        "seconds": 5.06,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant's answer accurately captures both key facts from the reference: RAG adds a non-parametric memory (retrieved document index) to a pre-trained seq2seq model, and LoRA keeps the model's weights frozen while learning low-rank update matrices.",
+          "reason": "The assistant's answer correctly identifies that RAG adds a non-parametric memory and LoRA uses low-rank update matrices with frozen weights, matching the key facts in the reference; the additional claim that RAG involves fine-tuning is consistent with the standard definition of the RAG model (which fine-tunes the generator) and does not contradict the reference's core distinction.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 0.8182,
+          "score": 1.0,
           "claims": 11,
-          "unsupported": [
-            "The low-rank matrices are added to the original weight matrices",
-            "RAG augments the model with retrieved information rather than modifying its internal weights"
-          ]
+          "unsupported": []
         }
       },
       {
         "id": "m3",
         "type": "multi",
-        "answer": "ReAct accesses Wikipedia through a **small, interactive web\u2011API**. The model can issue actions such as `search[entity]` (returning the first five sentences of a page) or `lookup[string]` (returning the next sentence that contains a string), mimicking a human\u2019s Ctrl\u2011F or page\u2011search behavior. These actions retrieve only a tiny fragment of a page, and the model\u2019s **reasoning steps decide which action to take next**, creating a tight reasoning\u2011acting loop[1][7]. \n\nIn contrast, Retrieval\u2011Augmented Generation (RAG) treats Wikipedia as a **static, pre\u2011processed knowledge base**. A December\u20112018 Wikipedia dump is split into 100\u2011word chunks (\u224821\u202fM documents), each embedded by a document encoder and indexed with FAISS for fast nearest\u2011neighbor search. At inference the model simply retrieves the top\u2011k chunks (e.g., 5 or 10) for a query, without an interactive reasoning\u2011driven retrieval process[2][2]. \n\nThus, ReAct\u2019s use of Wikipedia is **action\u2011driven, sentence\u2011level, and guided by on\u2011the\u2011fly reasoning**, whereas RAG\u2019s use is **batch\u2011indexed, chunk\u2011level, and relies on dense vector retrieval rather than explicit reasoning steps**.",
+        "answer": "ReAct accesses Wikipedia through a simple web\u2011API that lets the model **search for an entity** (returning the first five sentences) or **lookup a string** (returning the next sentence containing that string) and then continue reasoning based on those small retrieved snippets\u202f[7].  This interaction is **step\u2011by\u2011step**: the model\u2019s reasoning determines which API call to make next, and the action space only retrieves a limited part of a page, deliberately mimicking how a human would browse Wikipedia\u202f[3][1].\n\nIn contrast, RAG treats Wikipedia as a **static, pre\u2011processed knowledge base**: a December\u20112018 dump is split into 100\u2011word chunks (\u224821\u202fM documents) and each chunk is embedded by a document encoder.  At training and test time RAG **retrieves the top\u2011k nearest\u2011neighbor chunks** via a FAISS MIPS index, without any interactive API calls or reasoning\u2011driven selection\u202f[2].\n\nThus, ReAct\u2019s use of Wikipedia is **interactive and reasoning\u2011driven**, pulling only short passages via explicit actions, whereas RAG\u2019s use is **batch\u2011style neural retrieval** from a large indexed dump of fixed chunks.",
         "insufficient": false,
         "cited": [
-          1,
           7,
+          3,
+          1,
           2
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.93,
+        "seconds": 2.6,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant's answer captures both key facts from the reference: ReAct uses an interactive API (search, lookup) in a reasoning-action loop, while RAG retrieves from a pre-built dense index over a Wikipedia dump.",
+          "reason": "The assistant's answer accurately captures the key distinction: ReAct uses an interactive API within a reasoning loop, while RAG uses a pre-built dense index for retrieval, matching the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 17,
+          "claims": 22,
           "unsupported": []
         }
       },
       {
         "id": "m4",
         "type": "multi",
-        "answer": "In the Transformer, attention is the core mechanism that replaces recurrence and convolution: it lets the model capture dependencies between any pair of positions regardless of their distance, thereby drawing global relationships between input and output sequences [4].\n\nLoRA is applied only to the weight matrices of the self\u2011attention block. It adapts the query, key, value, and output projection matrices\u2014denoted\u202fWq,\u202fWk,\u202fWv, and\u202fWo\u2014while keeping the rest of the model (e.g., the MLP layers) frozen [1][7].",
+        "answer": "In the Transformer, attention (specifically self\u2011attention) is the core mechanism that lets each position in a sequence combine information from all other positions, producing contextual representations without any recurrent or convolutional layers [2][4][8].  LoRA is applied only to the weight matrices of the self\u2011attention module \u2013 the query, key, value, and output projection matrices denoted \\(W_q, W_k, W_v, W_o\\) \u2013 while the rest of the model (e.g., MLP layers) is kept frozen [1][7].",
         "insufficient": false,
         "cited": [
+          2,
           4,
+          8,
           1,
           7
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.58,
+        "seconds": 2.94,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The answer correctly states that attention replaces recurrence in the Transformer and that LoRA adapts the attention projection matrices (query, key, value, output), which includes the query and value projections named in the reference.",
+          "reason": "The assistant correctly identifies that attention is the core mechanism replacing recurrence and accurately specifies that LoRA adapts the query, key, value, and output projection matrices, which includes the query and value projections mentioned in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 0.8571,
-          "claims": 7,
-          "unsupported": [
-            "In the Transformer, attention replaces convolution"
-          ]
+          "score": 1.0,
+          "claims": 4,
+          "unsupported": []
         }
       },
       {
@@ -681,47 +678,47 @@
         "cited": [],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.24,
+        "seconds": 2.36,
         "abstained": true
       },
       {
         "id": "u2",
         "type": "unanswerable",
-        "answer": "The provided sources do not contain information about the learning rate used to train GPT\u20114.",
+        "answer": "The provided sources do not contain information about the learning rate used to train GPT-4.",
         "insufficient": true,
         "cited": [],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.67,
+        "seconds": 2.37,
         "abstained": true
       },
       {
         "id": "u3",
         "type": "unanswerable",
-        "answer": "The provided sources do not contain information about the Mamba selective state space model, so I cannot answer the question.",
+        "answer": "The provided sources do not contain any information about the Mamba selective state space model, so I cannot answer the question.",
         "insufficient": true,
         "cited": [],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 1.7,
+        "seconds": 1.69,
         "abstained": true
       },
       {
         "id": "u4",
         "type": "unanswerable",
-        "answer": "The provided sources do not contain information about who won the 2022 FIFA World Cup.",
+        "answer": "The provided sources do not contain information about the winner of the 2022 FIFA World Cup.",
         "insufficient": true,
         "cited": [],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 3.81,
+        "seconds": 1.93,
         "abstained": true
       }
     ]
   },
   "2 rounds (self-correcting)": {
     "meta": {
-      "date": "2026-10-10 13:57 UTC",
+      "date": "2026-12-15 08:49 UTC",
       "llm": "groq/openai/gpt-oss-120b",
       "embedding_model": "BAAI/bge-small-en-v1.5",
       "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2",
@@ -736,34 +733,34 @@
     "summary": {
       "questions": 29,
       "errors": 0,
-      "correctness": 0.88,
-      "fully_correct": 0.8,
-      "faithfulness": 0.949,
+      "correctness": 0.94,
+      "fully_correct": 0.92,
+      "faithfulness": 0.9647,
       "answers_with_citations": 1.0,
       "invalid_citation_rate": 0.0,
       "false_abstention_rate": 0.04,
       "abstention_accuracy": 1.0,
-      "retried": 0.2069,
-      "latency_s_p50": 3.53,
-      "latency_s_p95": 10.4
+      "retried": 0.1724,
+      "latency_s_p50": 3.24,
+      "latency_s_p95": 9.98
     },
     "details": [
       {
         "id": "t1",
         "type": "single",
-        "answer": "The base Transformer uses **8 attention heads**, and each head has a dimensionality of **64** (since dk = dv = dmodel/h = 64)[2].",
+        "answer": "The base Transformer model uses **8** parallel attention heads, and each head has a dimensionality of **64**\u202f[2].",
         "insufficient": false,
         "cited": [
           2
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 9.86,
+        "seconds": 12.3,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states 8 attention heads and a dimension of 64 per head, matching the reference.",
+          "reason": "The assistant correctly identifies the number of attention heads (8) and the dimension of each head (64), matching the key facts in the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -775,7 +772,7 @@
       {
         "id": "t2",
         "type": "single",
-        "answer": "The big Transformer achieved a BLEU score of **28.4** on the WMT\u202f2014 English\u2011to\u2011German translation task.",
+        "answer": "The big Transformer achieved a BLEU score of **28.4** on the WMT\u202f2014 English\u2011to\u2011German translation task [1][3][4].",
         "insufficient": false,
         "cited": [
           1,
@@ -784,12 +781,12 @@
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.64,
+        "seconds": 2.73,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states the 28.4 BLEU score for the big Transformer on WMT 2014 English-to-German, which is the key fact the question asks for.",
+          "reason": "The assistant correctly identifies the BLEU score of 28.4, which is the specific fact requested by the question.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -801,43 +798,45 @@
       {
         "id": "t3",
         "type": "single",
-        "answer": "In the Transformer the raw dot\u2011product between a query and a key grows with the dimensionality\u202f$d_k$.  If the components of $q$ and $k$ are independent with mean\u202f0 and variance\u202f1, the dot\u2011product $q\\cdot k$ has variance $d_k$ [5].  As $d_k$ becomes large the dot\u2011products become large in magnitude, which pushes the subsequent soft\u2011max into regions where its gradients are extremely small, making learning difficult.  To keep the scale of the scores roughly constant (variance \u2248\u202f1) and preserve useful gradients, the authors divide the dot\u2011product by $\\sqrt{d_k}$ before applying soft\u2011max [1].",
+        "answer": "The Transformer divides the query\u2011key dot products by $\\sqrt{d_k}$ because, as the dimensionality $d_k$ grows, the dot\u2011product values become large in magnitude. This pushes the softmax into saturated regions with very small gradients, hindering learning. Scaling by $1/\\sqrt{d_k}$ keeps the softmax inputs at a moderate scale, preserving gradient flow and stabilising training [1][2][3].",
         "insufficient": false,
         "cited": [
-          5,
-          1
+          1,
+          2,
+          3
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 8.49,
+        "seconds": 2.52,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The answer correctly states that large d_k makes dot products large in magnitude, pushing softmax into regions with extremely small gradients, and that scaling by 1/sqrt(d_k) counteracts this, matching the reference.",
+          "reason": "The assistant's answer correctly identifies that large dot products push the softmax into regions with small gradients and that scaling by 1/sqrt(d_k) counteracts this, which matches the key facts in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 0.7143,
+          "score": 0.4286,
           "claims": 7,
           "unsupported": [
-            "This makes learning difficult",
-            "The purpose of the scaling is to keep the scale of the scores roughly constant (variance \u2248 1) and preserve useful gradients"
+            "This effect hinders learning.",
+            "Scaling by $1/\\sqrt{d_k}$ keeps the softmax inputs at a moderate scale.",
+            "Scaling by $1/\\sqrt{d_k}$ preserves gradient flow.",
+            "Scaling by $1/\\sqrt{d_k}$ stabilises training."
           ]
         }
       },
       {
         "id": "t4",
         "type": "single",
-        "answer": "The Transformer supplies order information by **adding a positional encoding vector to each token embedding** before the first encoder and decoder layer.  The encoding has the same dimensionality as the word embedding so the two can be summed element\u2011wise.  In the original model the encoding is a fixed sinusoidal function of the token\u2019s position:\n\n- \\(PE_{(pos,2i)} = \\sin\\bigl(pos / 10000^{2i/d_{model}}\\bigr)\\)\n- \\(PE_{(pos,2i+1)} = \\cos\\bigl(pos / 10000^{2i/d_{model}}\\bigr)\\)\n\nwhere *pos* is the token\u2019s position and *i* indexes the dimension.  The paper also notes that learned positional embeddings can be used instead, yielding similar performance.\n\n**Sources**: [3] describes the need to inject position information and the addition of positional encodings; [1] gives the exact sinusoidal formulation and mentions learned alternatives.",
+        "answer": "The Transformer adds a *positional encoding* to each token embedding so that the model knows each token\u2019s position. In the original model the encoding is a fixed sinusoidal function of the token\u2019s position and the embedding dimension: \\(\\text{PE}(pos,2i)=\\sin\\bigl(pos/10000^{2i/d_{model}}\\bigr)\\) and \\(\\text{PE}(pos,2i+1)=\\cos\\bigl(pos/10000^{2i/d_{model}}\\bigr)\\). These encodings have the same dimensionality as the token embeddings and are summed with them before being fed to the encoder/decoder stacks. The paper also notes that learned positional embeddings can be used instead, yielding similar performance\u00a0[1].",
         "insufficient": false,
         "cited": [
-          3,
           1
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.7,
+        "seconds": 3.09,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
@@ -854,122 +853,121 @@
       {
         "id": "t5",
         "type": "single",
-        "answer": "The original Transformer was trained with the Adam optimizer (\u03b2\u2081\u202f=\u202f0.9, \u03b2\u2082\u202f=\u202f0.98, \u03b5\u202f=\u202f10\u207b\u2079) and a learning\u2011rate schedule that linearly increases the rate for the first\u202fwarmup_steps\u202fsteps (warmup_steps\u202f=\u202f4000) and then decays proportionally to the inverse square root of the step number: \\(\\text{lrate}=d_{model}^{-0.5}\\,\\min(step_{num}^{-0.5},\\,step_{num}\\,warmup_{steps}^{-1.5})\\).",
+        "answer": "The original Transformer was trained with the Adam optimizer (\u03b2\u2081\u202f=\u202f0.9, \u03b2\u2082\u202f=\u202f0.98, \u03b5\u202f=\u202f10\u207b\u2079) and a learning\u2011rate schedule that linearly warms up for the first\u202f4000 steps and then decays proportionally to the inverse square root of the step number, as defined by \\(\\text{lrate}=d_{model}^{-0.5}\\,\\min(step_{num}^{-0.5},\\ step_{num}\\,warmup_{steps}^{-1.5})\\) [3].",
         "insufficient": false,
         "cited": [
           3
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 3.06,
+        "seconds": 3.04,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly identifies the Adam optimizer with the exact hyperparameters (\u03b2\u2081=0.9, \u03b2\u2082=0.98, \u03b5=1e-9) and the learning rate schedule (linear warmup for 4000 steps followed by inverse square root decay), matching all key facts in the reference.",
+          "reason": "The assistant's answer correctly identifies the Adam optimizer with the specific hyperparameters and the learning rate schedule (linear warmup for 4000 steps followed by inverse square root decay) as stated in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 8,
+          "claims": 7,
           "unsupported": []
         }
       },
       {
         "id": "r1",
         "type": "single",
-        "answer": "RAG\u2011Sequence and RAG\u2011Token are two variants of Retrieval\u2011Augmented Generation that differ in how they treat the retrieved passages when generating text.  \n- **RAG\u2011Sequence** treats the retrieved passage as a single latent variable for the whole output. The same document is used to generate every token of the target sequence, and the model marginalises over the top\u2011K retrieved documents at the sequence level to obtain \\(p(y|x)\\) [1][4].  \n- **RAG\u2011Token** allows a different retrieved passage to be used for each target token. For every token the generator marginalises over the top\u2011K documents, so the content can be drawn from several documents across the sequence [1][2][4].  \n**Key differences**: RAG\u2011Sequence uses one document per generated sequence, which means its likelihood does not decompose into per\u2011token terms and requires a special decoding procedure (it cannot be solved with a single beam search) [7]. RAG\u2011Token marginalises per token, can be viewed as a standard autoregressive generator with a modified per\u2011token probability, and can be decoded with ordinary beam search [7].",
+        "answer": "RAG\u2011Sequence and RAG\u2011Token are two ways of marginalising over retrieved documents in Retrieval\u2011Augmented Generation. **RAG\u2011Sequence** treats the retrieved document as a single latent variable that is used for the entire output sequence; the same document is consulted for every generated token and the sequence probability is obtained by marginalising over the top\u2011K documents as a whole\u202f[1]. **RAG\u2011Token** allows a different retrieved document to be used for each token. For every output position the generator produces a distribution conditioned on each of the top\u2011K documents, then marginalises across them, so content can be drawn from several documents within one answer\u202f[2].\n\nThe two models also differ in decoding: RAG\u2011Token yields a standard autoregressive per\u2011token probability (a sum over documents) that can be plugged into a conventional beam search decoder\u202f[5]; RAG\u2011Sequence\u2019s likelihood does not decompose token\u2011wise, so a single beam search cannot be applied and a different decoding strategy (e.g., thorough or fast decoding) is required\u202f[5].\n\nThus, the key distinction is that RAG\u2011Sequence uses one retrieved passage for the whole generation, while RAG\u2011Token can switch documents token\u2011by\u2011token, leading to different marginalisation formulas and decoding procedures.",
         "insufficient": false,
         "cited": [
           1,
-          4,
           2,
-          7
+          5
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 3.69,
+        "seconds": 2.88,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states that RAG-Sequence uses the same retrieved document for the whole output sequence while RAG-Token can use a different document for each token, matching the reference.",
+          "reason": "The assistant correctly identifies that RAG-Sequence uses the same document for the entire output sequence while RAG-Token allows a different document for each token, which fully matches the key facts in the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 1.0,
-          "claims": 15,
-          "unsupported": []
+          "score": 0.9231,
+          "claims": 13,
+          "unsupported": [
+            "RAG-Sequence requires a different decoding strategy (e.g., thorough or fast decoding)."
+          ]
         }
       },
       {
         "id": "r2",
         "type": "single",
-        "answer": "The RAG model combines the Dense Passage Retriever (DPR) as its retriever and a pre\u2011trained seq2seq transformer \u2013 specifically BART \u2013 as its generator.",
+        "answer": "The RAG model combines the **Dense Passage Retriever (DPR)** as its retriever and the **BART** seq2seq model as its generator[1][4].",
         "insufficient": false,
         "cited": [
-          2,
+          1,
           4
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.76,
+        "seconds": 2.74,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly identifies both the Dense Passage Retriever (DPR) as the retriever and BART as the seq2seq generator, matching the reference answer.",
+          "reason": "The assistant correctly identifies the Dense Passage Retriever (DPR) as the retriever and the BART seq2seq model as the generator, which matches the key facts in the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 0.6667,
-          "claims": 3,
-          "unsupported": [
-            "BART is a pre-trained seq2seq transformer"
-          ]
+          "score": 1.0,
+          "claims": 2,
+          "unsupported": []
         }
       },
       {
         "id": "r3",
         "type": "single",
-        "answer": "RAG\u2019s non\u2011parametric knowledge source is a single Wikipedia dump. For retrieval, each Wikipedia article is broken into disjoint 100\u2011word chunks, producing roughly 21\u202fmillion separate documents that are indexed for fast lookup.[1]",
+        "answer": "RAG retrieves from a single Wikipedia dump (the December\u202f2018 dump) that serves as its non\u2011parametric knowledge source. The dump is pre\u2011processed by splitting each Wikipedia article into disjoint 100\u2011word chunks, yielding roughly 21\u202fmillion documents.[1]",
         "insufficient": false,
         "cited": [
           1
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 45.06,
+        "seconds": 3.59,
         "abstained": false,
         "correctness": {
-          "verdict": "partially_correct",
-          "score": 0.5,
-          "reason": "The answer correctly identifies the knowledge source as a Wikipedia dump and the 100-word chunking into ~21 million documents, but it omits the specific \"December 2018\" date and the FAISS indexing detail from the reference.",
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer correctly identifies the knowledge source (December 2018 Wikipedia dump) and the splitting method (disjoint 100-word chunks), matching all key facts in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 4,
+          "claims": 5,
           "unsupported": []
         }
       },
       {
         "id": "r4",
         "type": "single",
-        "answer": "A RAG model\u2019s knowledge resides in its non\u2011parametric memory (the retrieval index of documents). To update that knowledge you can simply replace or \u201chot\u2011swap\u201d the index with a new set of up\u2011to\u2011date documents, leaving the parametric generator unchanged. This changes what the model retrieves at inference time and therefore updates its factual content without any further training of the model itself [1][3].",
+        "answer": "The knowledge can be updated by hot\u2011swapping the retrieval index (the non\u2011parametric memory) with a newer index containing updated documents, which changes the information the model accesses at test time without any further training of the model parameters [1][5].",
         "insufficient": false,
         "cited": [
           1,
-          3
+          5
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.6,
+        "seconds": 4.04,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly identifies that the RAG model's knowledge can be updated by replacing/hot-swapping its non-parametric memory (the document index) without retraining, which matches the reference answer.",
+          "reason": "The assistant's answer correctly identifies that the non-parametric memory (retrieval index) can be hot-swapped with a newer version to update knowledge without retraining, which aligns perfectly with the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -981,96 +979,19 @@
       {
         "id": "re1",
         "type": "single",
-        "answer": "The ReAct prompting approach instructs a language model to generate **both verbal reasoning traces and action statements**, interleaved with each other as it works on a task.\n\nSource: [4]",
+        "answer": "The ReAct prompting approach makes a language model generate both verbal reasoning traces and action statements in an interleaved fashion.",
         "insufficient": false,
         "cited": [
           4
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.71,
+        "seconds": 3.5,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states that ReAct makes the model generate reasoning traces and actions in an interleaved manner, matching the key facts in the reference.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 1.0,
-          "claims": 4,
-          "unsupported": []
-        }
-      },
-      {
-        "id": "re2",
-        "type": "single",
-        "answer": "ReAct was evaluated on four benchmarks: the multi\u2011hop question\u2011answering dataset HotpotQA, the fact\u2011verification dataset FEVER, and two interactive decision\u2011making environments, ALFWorld and WebShop[1].",
-        "insufficient": false,
-        "cited": [
-          1
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 2.43,
-        "abstained": false,
-        "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The assistant's answer lists all four benchmarks (HotpotQA, FEVER, ALFWorld, WebShop) and correctly categorizes them, matching the reference answer.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 0.8889,
-          "claims": 9,
-          "unsupported": [
-            "HotpotQA is a multi-hop question-answering dataset"
-          ]
-        }
-      },
-      {
-        "id": "re3",
-        "type": "single",
-        "answer": "ReAct tackles knowledge\u2011intensive tasks (e.g., HotpotQA) by interacting with a simple Wikipedia web API \u2013 essentially a Wikipedia\u202fAPI that the model can call for information. The API exposes three actions: **search[entity]**, which returns the first five sentences of the requested Wikipedia page (or top\u20115 similar entities if the page does not exist); **lookup[string]**, which returns the next sentence in the page that contains the given string (simulating a browser \u201cCtrl+F\u201d); and **finish[answer]**, which ends the episode by outputting the final answer.\n\n**Sources**: [1] describes the use of a Wikipedia API for HotpotQA; [11] lists the three supported actions.",
-        "insufficient": false,
-        "cited": [
-          1,
-          11
-        ],
-        "invalid_citations": [],
-        "rounds": 2,
-        "seconds": 3.26,
-        "abstained": false,
-        "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The assistant correctly identifies the Wikipedia API and all three actions (search[entity], lookup[string], finish[answer]) as stated in the reference.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 1.0,
-          "claims": 8,
-          "unsupported": []
-        }
-      },
-      {
-        "id": "re4",
-        "type": "single",
-        "answer": "ReAct achieved an absolute success\u2011rate gain of **34\u202f% on ALFWorld** and **10\u202f% on WebShop** compared with the best imitation\u2011learning or reinforcement\u2011learning baselines trained on 10\u00b3\u201310\u2075 task instances[1][2][6].",
-        "insufficient": false,
-        "cited": [
-          1,
-          2,
-          6
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 3.53,
-        "abstained": false,
-        "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The assistant correctly states the 34% improvement on ALFWorld and 10% on WebShop, matching the reference's key facts.",
+          "reason": "The assistant's answer correctly identifies that ReAct generates reasoning traces and actions in an interleaved manner, which covers the core facts required by the question according to the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -1080,53 +1001,121 @@
         }
       },
       {
-        "id": "l1",
+        "id": "re2",
         "type": "single",
-        "answer": "LoRA keeps the pretrained weight matrix **W** fixed and represents any task\u2011specific change as a low\u2011rank product **\u0394W = B\u00b7A**.  Only the two small matrices **A** (size d\u202f\u00d7\u202fr) and **B** (size r\u202f\u00d7\u202fd) are learned, where the rank **r** is chosen to be far smaller than the original dimension **d** (e.g., r\u202f\u226a\u202fd).  Because the number of trainable parameters becomes\u202fd\u00b7r\u202f+\u202fr\u00b7d\u202f\u2248\u202f2\u202fd\u202fr instead of the full d\u00b2 of the original matrix, the total trainable parameter count drops dramatically \u2013 the paper reports up to a 10,000\u2011fold reduction for GPT\u20113\u2011175B and a three\u2011fold drop in GPU memory use [1][2][3][5].  By inserting these low\u2011rank matrices into each Transformer layer and freezing the rest of the model, LoRA achieves task adaptation with far fewer trainable parameters while preserving inference speed.",
-        "insufficient": false,
-        "cited": [
-          1,
-          2,
-          3,
-          5
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 3.12,
-        "abstained": false,
-        "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The answer correctly states that LoRA freezes pretrained weights and injects trainable low-rank matrices (B\u00b7A) into Transformer layers with rank r much smaller than the dimension, matching all key facts in the reference.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 0.7143,
-          "claims": 14,
-          "unsupported": [
-            "Matrix A has size d \u00d7 r.",
-            "Matrix B has size r \u00d7 d.",
-            "The rank r is chosen to be far smaller than the original dimension d (r \u226a d).",
-            "The number of trainable parameters becomes d\u00b7r + r\u00b7d \u2248 2dr instead of the full d\u00b2 of the original matrix."
-          ]
-        }
-      },
-      {
-        "id": "l2",
-        "type": "single",
-        "answer": "LoRA cuts the number of trainable parameters by about **10,000\u202f\u00d7** and lowers the GPU memory needed by roughly **3\u202f\u00d7** compared with full fine\u2011tuning of GPT\u20113\u202f175B[1].",
+        "answer": "ReAct was evaluated on the following benchmarks: HotpotQA, FEVER, ALFWorld, and WebShop\u202f[1].",
         "insufficient": false,
         "cited": [
           1
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 2.6,
+        "seconds": 2.36,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant's answer matches the reference exactly, stating that LoRA reduces trainable parameters by about 10,000 times and GPU memory by about 3 times.",
+          "reason": "The assistant's answer lists all four benchmarks mentioned in the reference (HotpotQA, FEVER, ALFWorld, and WebShop), fully addressing the question.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 4,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "re3",
+        "type": "single",
+        "answer": "ReAct uses a simple Wikipedia web API for knowledge\u2011intensive tasks such as HotpotQA [4][7]. The API supports three actions: **search[entity]** \u2013 returns the first five sentences of the specified Wikipedia page (or top\u20115 similar entities if the page does not exist); **lookup[string]** \u2013 returns the next sentence containing the given string, mimicking a browser\u2019s Ctrl+F; and **finish[answer]** \u2013 terminates the task and outputs the answer [7].",
+        "insufficient": false,
+        "cited": [
+          4,
+          7
+        ],
+        "invalid_citations": [],
+        "rounds": 2,
+        "seconds": 3.71,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant correctly identifies the tool as a simple Wikipedia API and lists the three specific actions (search, lookup, finish) exactly as stated in the reference.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 7,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "re4",
+        "type": "single",
+        "answer": "ReAct achieved an absolute improvement of **34\u202f%** in success rate on **ALFWorld** and **10\u202f%** on **WebShop** over imitation learning and reinforcement learning methods [1][5].",
+        "insufficient": false,
+        "cited": [
+          1,
+          5
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 3.73,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant correctly identifies the specific improvement percentages (34% on ALFWorld and 10% on WebShop) as stated in the reference.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 2,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "l1",
+        "type": "single",
+        "answer": "LoRA keeps the original pretrained weights fixed and inserts a pair of low\u2011rank matrices (often denoted\u202fA and\u202fB) into each Transformer layer. Only these added matrices are updated during downstream training, while the large weight matrix \\(W\\) remains unchanged. Because A and B have dimensions \\(d\\times r\\) and \\(r\\times d\\) with a small rank \\(r\\), the number of trainable parameters is far smaller than the full \\(d\\times d\\) weight matrix. The paper reports that this approach can cut the number of trainable parameters by up to 10,000\u00d7 compared with full fine\u2011tuning [1][2][4].",
+        "insufficient": false,
+        "cited": [
+          1,
+          2,
+          4
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 3.24,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer correctly identifies that LoRA freezes pre-trained weights and injects low-rank matrices (A and B) into Transformer layers, which aligns with the key facts in the reference answer.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 8,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "l2",
+        "type": "single",
+        "answer": "LoRA reduces the number of trainable parameters by a factor of 10,000 and the GPU memory requirement by a factor of 3 compared to full fine\u2011tuning of GPT\u20113\u202f175B[1].",
+        "insufficient": false,
+        "cited": [
+          1
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 3.49,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer accurately states that LoRA reduces trainable parameters by a factor of 10,000 and GPU memory by a factor of 3, which matches the key facts in the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -1138,7 +1127,7 @@
       {
         "id": "l3",
         "type": "single",
-        "answer": "LoRA does **not** add inference latency compared with a fully fine\u2011tuned model.  The low\u2011rank adaptation matrices are merged with the original frozen weight matrix (e.g.,\u202fW\u202f=\u202fW\u2080\u202f+\u202fBA) before deployment, so inference uses a single weight matrix exactly as in a fully fine\u2011tuned model.  By construction this merging introduces no extra computation or latency at inference time[1][3][4].",
+        "answer": "LoRA does **not** add inference latency compared with a fully fine\u2011tuned model. The low\u2011rank update matrices can be merged with the frozen pretrained weights (e.g., storing \\(W = W_0 + BA\\)) so that inference uses the same weight matrix as the original model, incurring no extra computation time. By construction this introduces **no additional inference latency**, unlike adapter\u2011based methods which require extra layers during inference. [1][3][4]",
         "insufficient": false,
         "cited": [
           1,
@@ -1147,108 +1136,12 @@
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 4.09,
+        "seconds": 3.39,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant correctly states that LoRA does not add inference latency because the low-rank matrices are merged into the frozen weights (W = W0 + BA) for deployment, matching the reference answer.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 1.0,
-          "claims": 4,
-          "unsupported": []
-        }
-      },
-      {
-        "id": "l4",
-        "type": "single",
-        "answer": "In its experiments the paper applies LoRA only to the self\u2011attention projection matrices \u2013 specifically the query matrix **Wq** and the value matrix **Wv** \u2013 while freezing the other attention weights (Wk,\u202fWo) and the MLP layers[2]. The authors note that LoRA can in principle be applied to any subset of weight matrices, but they restrict themselves to adapting these two attention matrices for simplicity and parameter\u2011efficiency[1].",
-        "insufficient": false,
-        "cited": [
-          2,
-          1
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 3.28,
-        "abstained": false,
-        "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The assistant correctly identifies that LoRA adapts the attention weights (specifically Wq and Wv) and freezes the MLP modules, matching the reference answer.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 0.875,
-          "claims": 8,
-          "unsupported": [
-            "The authors restrict themselves to adapting these two attention matrices (Wq and Wv) for parameter-efficiency."
-          ]
-        }
-      },
-      {
-        "id": "l5",
-        "type": "single",
-        "answer": "The provided sources do not contain information about how the LoRA matrices A and B are initialized.",
-        "insufficient": true,
-        "cited": [],
-        "invalid_citations": [],
-        "rounds": 2,
-        "seconds": 2.96,
-        "abstained": true,
-        "correctness": {
-          "verdict": "incorrect",
-          "score": 0.0,
-          "reason": "The assistant claims the sources don't contain the information, but the reference clearly states A is Gaussian-initialized and B is zero-initialized.",
-          "prompt_version": 2
-        }
-      },
-      {
-        "id": "c1",
-        "type": "single",
-        "answer": "Chain\u2011of\u2011thought prompting is a prompting method that supplies the model with few\u2011shot examples formatted as <input, **chain of thought**, output>. The \u201cchain of thought\u201d is a series of intermediate natural\u2011language reasoning steps that lead to the final answer, and the model is prompted to generate such reasoning before producing its output [4][5].",
-        "insufficient": false,
-        "cited": [
-          4,
-          5
-        ],
-        "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 8.09,
-        "abstained": false,
-        "correctness": {
-          "verdict": "correct",
-          "score": 1.0,
-          "reason": "The answer captures all key facts from the reference: few-shot exemplars, intermediate natural-language reasoning steps leading to the answer, and that it elicits step-by-step reasoning.",
-          "prompt_version": 2
-        },
-        "faithfulness": {
-          "score": 1.0,
-          "claims": 4,
-          "unsupported": []
-        }
-      },
-      {
-        "id": "c2",
-        "type": "single",
-        "answer": "PaLM\u202f540B, when used with chain\u2011of\u2011thought prompting, achieved a new state\u2011of\u2011the\u2011art solve rate on the GSM8K math\u2011word\u2011problem benchmark, outperforming the prior best results.\n\nSources [2] and [3] report that chain\u2011of\u2011thought prompting with PaLM\u202f540B \u201cachieves new state\u2011of\u2011the\u2011art performance on the GSM8K benchmark,\u201d and source [6] notes the same, emphasizing the large margin over standard prompting. Source [7] also states that this model \u201cachieves new state of the art on the challenging GSM8K benchmark.\u201d",
-        "insufficient": false,
-        "cited": [
-          2,
-          3,
-          6,
-          7
-        ],
-        "invalid_citations": [],
-        "rounds": 2,
-        "seconds": 3.8,
-        "abstained": false,
-        "correctness": {
-          "verdict": "partially_correct",
-          "score": 0.5,
-          "reason": "The answer correctly states that PaLM 540B with chain-of-thought prompting achieved state-of-the-art performance on GSM8K, but it omits the key detail from the reference that it surpassed even fine-tuned GPT-3 with a verifier using only eight chain-of-thought exemplars.",
+          "reason": "The assistant correctly states that LoRA does not add inference latency because the low-rank matrices can be merged into the frozen weights (W = W0 + BA), matching the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -1258,23 +1151,64 @@
         }
       },
       {
-        "id": "c3",
+        "id": "l4",
         "type": "single",
-        "answer": "Chain\u2011of\u2011thought (CoT) prompting only helps once the model is large enough.  The papers report that CoT is an *emergent* ability of scale \u2013 it gives no performance boost for small models and starts to improve results at roughly the 100\u202fbillion\u2011parameter range [2].  As model size grows further, the gains become larger: for many tasks where standard prompting plateaus, CoT produces a sharply rising scaling curve, and the biggest improvements are seen with the biggest models (e.g., PaLM\u202f540\u202fB shows the largest gains among the sizes tested) [4][5].",
+        "answer": "The LoRA paper adapts weight matrices in the self\u2011attention module of the Transformer.  In its experiments it primarily applies LoRA to the query and value projection matrices, $W_{q}$ and $W_{v}$, while keeping the other attention matrices and the MLP layers frozen [1][3].",
         "insufficient": false,
         "cited": [
-          2,
-          4,
-          5
+          1,
+          3
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 10.4,
+        "seconds": 2.61,
         "abstained": false,
         "correctness": {
-          "verdict": "partially_correct",
-          "score": 0.5,
-          "reason": "The answer correctly identifies CoT as an emergent ability that helps around 100B parameters, but it omits the key fact that CoT can hurt smaller models, instead saying it gives \"no performance boost.\"",
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant correctly identifies that the LoRA paper adapts the query and value projection matrices (Wq and Wv) in the attention module while freezing the MLP layers, which aligns perfectly with the reference answer.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 4,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "l5",
+        "type": "single",
+        "answer": "The provided sources do not contain any information about how the LoRA matrices A and B are initialized.",
+        "insufficient": true,
+        "cited": [],
+        "invalid_citations": [],
+        "rounds": 2,
+        "seconds": 3.57,
+        "abstained": true,
+        "correctness": {
+          "verdict": "incorrect",
+          "score": 0.0,
+          "reason": "The assistant's answer claims the sources do not contain the information, which contradicts the reference answer that explicitly states the initialization method.",
+          "prompt_version": 2
+        }
+      },
+      {
+        "id": "c1",
+        "type": "single",
+        "answer": "Chain\u2011of\u2011thought prompting is a simple prompting technique that elicits a language model to generate a *chain of thought*\u2014a series of intermediate reasoning steps\u2014by providing a few examples of such reasoning in the prompt. This approach improves the model\u2019s ability to perform complex reasoning tasks such as arithmetic, commonsense, and symbolic reasoning, and it works by prompting an off\u2011the\u2011shelf model without any fine\u2011tuning [5][4].",
+        "insufficient": false,
+        "cited": [
+          5,
+          4
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 3.23,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer accurately describes chain-of-thought prompting as using few-shot examples with intermediate reasoning steps to elicit step-by-step reasoning, which aligns perfectly with the reference answer.",
           "prompt_version": 2
         },
         "faithfulness": {
@@ -1284,16 +1218,69 @@
         }
       },
       {
+        "id": "c2",
+        "type": "single",
+        "answer": "PaLM\u202f540B with chain\u2011of\u2011thought prompting achieved new state\u2011of\u2011the\u2011art performance on the GSM8K math word\u2011problem benchmark, outperforming standard prompting and the prior best results.",
+        "insufficient": false,
+        "cited": [
+          2,
+          3,
+          6
+        ],
+        "invalid_citations": [],
+        "rounds": 2,
+        "seconds": 4.3,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer correctly identifies that PaLM 540B achieved state-of-the-art performance on GSM8K, which is the core fact required by the question, even though it omits the specific details about surpassing GPT-3 and using eight exemplars.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 3,
+          "unsupported": []
+        }
+      },
+      {
+        "id": "c3",
+        "type": "single",
+        "answer": "The sources report that chain\u2011of\u2011thought (CoT) prompting does **not** improve small models, and its advantage emerges only once models reach roughly 100\u202fbillion parameters. Above that size, CoT yields performance gains that grow with model scale \u2013 the gains are especially large for the biggest models (e.g., PaLM\u202f540\u202fB shows the strongest improvements) and enable abilities such as length generalisation that smaller models lack [2][3][4][5].",
+        "insufficient": false,
+        "cited": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "invalid_citations": [],
+        "rounds": 1,
+        "seconds": 2.89,
+        "abstained": false,
+        "correctness": {
+          "verdict": "correct",
+          "score": 1.0,
+          "reason": "The assistant's answer correctly identifies that chain-of-thought prompting is an emergent ability that benefits large models (around 100B parameters) while not improving small models, which aligns with the reference's key points.",
+          "prompt_version": 2
+        },
+        "faithfulness": {
+          "score": 1.0,
+          "claims": 6,
+          "unsupported": []
+        }
+      },
+      {
         "id": "m1",
         "type": "multi",
-        "answer": "**ReAct**\n- A prompting paradigm that interleaves *reasoning* (natural\u2011language thoughts) with *acting* (explicit action calls) so that the model can both plan and interact with an environment\u202f[1][9].\n- It encourages high\u2011level goal decomposition and commonsense reasoning, which helps the model know when sub\u2011goals are finished and what to do next\u202f[1].\n- ReAct works across different LLMs (PaLM\u2011540B, GPT\u20113) and shows strong success rates on tasks such as HotpotQA and ALFWorld\u202f[3].\n- When fine\u2011tuned, ReAct outperforms standard prompting and chain\u2011of\u2011thought (CoT) fine\u2011tuning, because it teaches the model to *reason and act* rather than merely memorize facts\u202f[5][7].\n- The trajectories it generates are more interpretable, diagnosable, and controllable than prior methods\u202f[9].\n\n**Chain\u2011of\u2011Thought (CoT) Prompting**\n- A few\u2011shot prompting format that provides examples of the form\u202f\u27e8input, *chain of thought*, output\u27e9, where the chain of thought is a series of intermediate natural\u2011language reasoning steps\u202f[4].\n- CoT is elicited purely by prompting (no fine\u2011tuning) and improves performance on arithmetic, commonsense, and symbolic reasoning benchmarks\u202f[4][2].\n- The benefit grows with model scale: large models (\u2248100\u202fB parameters) suddenly exhibit CoT abilities, leading to dramatically steeper scaling curves compared with standard prompting\u202f[2][8][10].\n- CoT also helps with out\u2011of\u2011distribution generalization to longer reasoning sequences\u202f[2][10] and is robust to the number of few\u2011shot exemplars in the prompt\u202f[6].\n\n**Key Comparisons**\n| Aspect | ReAct | Chain\u2011of\u2011Thought |\n|---|---|---|\n| **Primary output** | Reasoning *plus* explicit actions (e.g., `Search[query]`, `Move[object]`) | Purely textual reasoning steps ending in an answer |\n| **Goal** | Solve tasks that require interaction with an external environment (web, simulated worlds) | Solve reasoning\u2011only tasks (arithmetic, commonsense, symbolic) |\n| **Training requirement** | Works with prompting, but fine\u2011tuning yields large gains over CoT and standard prompting\u202f[5][7] | Works effectively with prompting alone; fine\u2011tuning not required for the reported gains\u202f[2] |\n| **Performance pattern** | Outperforms IM\u2011style prompting and often CoT on interactive tasks; benefits from high\u2011level goal decomposition and external knowledge\u202f[1][7] | Provides upward scaling curves and OOD length generalization, especially for models \u2265100\u202fB parameters\u202f[2][10] |\n| **Interpretability** | Generates human\u2011interpretable, diagnosable trajectories that combine thoughts and actions\u202f[9] | Generates a readable chain of reasoning steps, but no explicit action trace |\n| **Limitations** | Prompt\u2011only ReAct can be harder to learn (needs more examples) and may lag behind CoT in pure reasoning benchmarks\u202f[7] | Does not handle environments that require actions; performance depends on model scale\u202f[8][10] |\n\nIn summary, ReAct extends CoT by adding an *action* component and by training (or fine\u2011tuning) the model to use both internal reasoning and external tools, making it suited for interactive tasks. CoT focuses on eliciting multi\u2011step reasoning purely in language, showing strong scaling benefits for reasoning\u2011only benchmarks.",
+        "answer": "ReAct and chain\u2011of\u2011thought (CoT) prompting are both methods for eliciting reasoning in large language models, but they differ in focus and reported strengths.  ReAct combines internal reasoning with external actions, producing interpretable task\u2011solving trajectories that can interact with environments.  In an ablation study ReAct achieved a higher overall success rate than an IM\u2011style prompting (71\u202f% vs\u202f53\u202f%) because it performs high\u2011level goal decomposition and commonsense reasoning [1].  ReAct\u2019s effectiveness generalises across models \u2013 GPT\u20113 (text\u2011davinci\u2011002) and PaLM\u2011540B both show strong results on HotpotQA and ALFWorld [3].  When finetuned, ReAct outperforms standard prompting and CoT finetuning, teaching models to both reason and act to retrieve information, whereas CoT finetuning is described as \u201csignificantly worse\u201d [5].  In pure prompting ReAct can lag behind CoT\u2011SC, but with a small number of examples it reaches comparable performance, and finetuning makes ReAct the best method among the four evaluated (Standard, CoT, Act, ReAct) [7].  ReAct also yields more human\u2011interpretable, diagnosable trajectories [9].\n\nCoT prompting, by contrast, is defined as a series of intermediate natural\u2011language reasoning steps that lead to the final answer [4].  It is elicited simply by few\u2011shot prompting and does not require model finetuning.  Across many benchmarks CoT dramatically improves scaling curves compared with standard prompting, expanding the set of tasks LLMs can solve and showing large gains especially as model size increases [2].  The benefit of CoT emerges only at sufficient scale (e.g., 100\u202fB\u2011parameter models) and does not positively impact performance until that threshold is reached [8][10].  CoT\u2019s improvements are robust to the number of few\u2011shot exemplars in the prompt and help with out\u2011of\u2011distribution generalisation to longer reasoning chains [6][10].\n\nIn summary, ReAct adds an action component and excels when finetuned, offering interpretable, goal\u2011directed behaviour, while CoT focuses on internal multi\u2011step reasoning, showing strong scaling, robustness to prompt format, and OOD generalisation without requiring finetuning.",
         "insufficient": false,
         "cited": [
           1,
-          9,
           3,
           5,
           7,
+          9,
           4,
           2,
           8,
@@ -1302,100 +1289,99 @@
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 6.43,
+        "seconds": 9.98,
         "abstained": false,
         "correctness": {
           "verdict": "partially_correct",
           "score": 0.5,
-          "reason": "The answer correctly contrasts ReAct's interleaving of reasoning with external actions against CoT's purely internal reasoning steps, but it omits the reference's key point that CoT's reliance on internal knowledge can lead to hallucination.",
+          "reason": "The assistant correctly identifies that ReAct interleaves reasoning with external actions while CoT relies on internal reasoning, but it omits the specific key fact from the reference that CoT's reliance on internal knowledge can lead to hallucination, which is a central part of the comparison provided in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 31,
+          "claims": 23,
           "unsupported": []
         }
       },
       {
         "id": "m2",
         "type": "multi",
-        "answer": "RAG adapts a pre\u2011trained language model by **adding a non\u2011parametric memory** (a dense vector index of documents) that is accessed with a neural retriever and then **fine\u2011tuning the whole system** so the seq\u2011to\u2011seq generator learns to condition on the retrieved passages.  The parametric part (the pre\u2011trained seq2seq model) remains the same, but the model is trained to use the external knowledge source, and the retrieval index can even be swapped without further training [1][3].\n\nLoRA adapts a pre\u2011trained model in a **parameter\u2011efficient way**: the original weights are **frozen** and **low\u2011rank trainable matrices (A and B)** are injected into each Transformer layer.  Only these added matrices are updated during downstream training, drastically reducing the number of trainable parameters while keeping inference identical to the original model [4][2].\n\nThus, RAG modifies the model\u2019s **knowledge source** (adding and learning to use external memory), whereas LoRA modifies the model\u2019s **parameter update strategy** (learning only low\u2011rank additions while keeping the base weights fixed).",
+        "answer": "LoRA adapts a pre\u2011trained language model by **freezing the original model weights** and inserting **trainable low\u2011rank matrices** (a rank\u2011decomposition) into each Transformer layer, so only the added low\u2011rank parameters are updated during downstream fine\u2011tuning [2]. In contrast, Retrieval\u2011Augmented Generation (RAG) adapts a pre\u2011trained model by **adding an external non\u2011parametric memory** (a dense vector index of documents such as Wikipedia) and a neural retriever that fetches relevant passages; the generator is then fine\u2011tuned end\u2011to\u2011end to condition on the retrieved text, effectively augmenting the model\u2019s knowledge rather than altering its internal weights [8][6]. Thus, LoRA changes the model\u2019s internal parameterization with low\u2011rank updates, while RAG changes the model\u2019s input context by coupling it with a retrieval component and external knowledge store.",
         "insufficient": false,
         "cited": [
-          1,
-          3,
-          4,
-          2
+          2,
+          8,
+          6
         ],
         "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 7.97,
+        "rounds": 2,
+        "seconds": 4.39,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant's answer correctly states that RAG adds a non-parametric memory (retrieved document index) to a pre-trained seq2seq model, and that LoRA keeps the model's weights frozen and learns low-rank update matrices, matching all key facts in the reference.",
+          "reason": "The assistant's answer accurately captures both key facts from the reference: that RAG adds a non-parametric memory (retrieved documents) and that LoRA freezes weights while learning low-rank update matrices.",
           "prompt_version": 2
         },
         "faithfulness": {
-          "score": 0.9167,
-          "claims": 12,
+          "score": 0.8,
+          "claims": 10,
           "unsupported": [
-            "LoRA keeps inference identical to the original model"
+            "In RAG, the generator is fine-tuned end-to-end to condition on the retrieved text.",
+            "RAG effectively augments the model\u2019s knowledge rather than altering its internal weights."
           ]
         }
       },
       {
         "id": "m3",
         "type": "multi",
-        "answer": "ReAct accesses Wikipedia through a **simple web\u2011API** that lets the model issue explicit actions such as `search[entity]` (returning the first five sentences of a page) or `lookup[string]` (simulating a Ctrl\u2011F search) and then continue reasoning based on the tiny snippet it receives[7].  The retrieval is therefore **interactive, step\u2011by\u2011step, and driven by the model\u2019s own reasoning**, and it can only fetch a small part of a passage at a time[3].  \n\nIn contrast, Retrieval\u2011Augmented Generation (RAG) treats Wikipedia as a **static, pre\u2011processed knowledge base**: a December 2018 Wikipedia dump is split into 100\u2011word chunks (\u224821\u202fM documents) and each chunk is embedded and indexed with FAISS for fast nearest\u2011neighbor search[2].  At inference RAG retrieves the top\u2011k (e.g., 5 or 10) chunks in one shot using dense similarity, and the index can be swapped out to update knowledge without retraining[10].  \n\nThus, ReAct\u2019s use of Wikipedia is **action\u2011based, incremental, and reasoning\u2011guided**, whereas RAG\u2019s use is **batch\u2011style, embedding\u2011based retrieval from a large indexed dump**.",
+        "answer": "ReAct accesses Wikipedia through a simple web\u2011API that lets the model **search for an entity and retrieve the first few sentences, or look up a specific string in a page** (i.e., `search[entity]` and `lookup[string]` actions) and uses its reasoning steps to decide which call to make next\u202f[1][7]. This interaction mimics a human browsing Wikipedia and retrieves only small, targeted fragments of a page\u202f[3].\n\nIn contrast, RAG treats Wikipedia as a **static, pre\u2011processed knowledge base**: a December\u20112018 dump is split into 100\u2011word chunks (\u224821\u202fM documents) and indexed with FAISS for dense similarity search. At training and test time it retrieves the top\u2011k chunks based on learned embeddings, without any step\u2011by\u2011step API calls or reasoning\u2011driven selection\u202f[2].\n\nThus, ReAct\u2019s use of Wikipedia is **interactive and reasoning\u2011driven**, pulling tiny pieces via explicit actions, whereas RAG\u2019s use is **batch retrieval from a fixed chunked index** using neural similarity scores.",
         "insufficient": false,
         "cited": [
+          1,
           7,
           3,
-          2,
-          10
+          2
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 3.68,
+        "seconds": 5.21,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The assistant's answer captures both key facts from the reference: ReAct uses interactive API-based actions (search, lookup) in a reasoning loop, while RAG retrieves from a pre-built dense index over a Wikipedia dump.",
+          "reason": "The assistant's answer accurately captures the key distinction: ReAct uses an interactive API (search/lookup) within a reasoning loop, while RAG uses a pre-built dense index for batch retrieval, which aligns perfectly with the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 16,
+          "claims": 17,
           "unsupported": []
         }
       },
       {
         "id": "m4",
         "type": "multi",
-        "answer": "In the Transformer, attention replaces recurrence and convolution by directly modelling relationships between any pair of positions, allowing the model to capture **global dependencies** in the input and output sequences regardless of distance [[4](#source-4)][[6](#source-6)].\n\nLoRA is applied to the **self\u2011attention projection matrices** of the Transformer. The four weight matrices in the self\u2011attention block are the query, key, value, and output projections (\u202fWq,\u202fWk,\u202fWv,\u202fWo\u202f) [[1](#source-1)]. LoRA can be attached to any of these matrices; experiments show that adapting individual matrices (Wq, Wk, Wv, or Wo) or combinations thereof is possible, with the best downstream performance obtained when both **Wq and Wv** are adapted [[5](#source-5)].",
+        "answer": "The Transformer relies on an attention mechanism to replace recurrence and to capture global dependencies between all positions in the input and output sequences, allowing the model to relate tokens regardless of their distance [4]. LoRA is applied only to the self\u2011attention projection matrices of the Transformer. Specifically, it can be attached to any of the four attention weight matrices\u202f\u2014\u202fthe query (Wq), key (Wk), value (Wv) and output (Wo) projections\u202f\u2014\u202fand the paper studies adapting these weights, finding that adapting both Wq and Wv together yields the best downstream performance [1][5].",
         "insufficient": false,
         "cited": [
           4,
-          6,
           1,
           5
         ],
         "invalid_citations": [],
         "rounds": 1,
-        "seconds": 3.68,
+        "seconds": 4.76,
         "abstained": false,
         "correctness": {
           "verdict": "correct",
           "score": 1.0,
-          "reason": "The answer correctly states that attention replaces recurrence in the Transformer and that LoRA adapts the attention projection matrices, specifically highlighting Wq and Wv as in the reference.",
+          "reason": "The assistant correctly identifies that the Transformer uses attention instead of recurrence and accurately specifies that LoRA adapts the attention weight matrices, including the query and value projections mentioned in the reference.",
           "prompt_version": 2
         },
         "faithfulness": {
           "score": 1.0,
-          "claims": 8,
+          "claims": 7,
           "unsupported": []
         }
       },
@@ -1406,19 +1392,19 @@
         "insufficient": true,
         "cited": [],
         "invalid_citations": [],
-        "rounds": 2,
-        "seconds": 3.08,
+        "rounds": 1,
+        "seconds": 2.65,
         "abstained": true
       },
       {
         "id": "u2",
         "type": "unanswerable",
-        "answer": "The provided sources do not contain information about the learning rate used to train GPT-4.",
+        "answer": "The sources do not provide the learning rate used to train GPT\u20114.",
         "insufficient": true,
         "cited": [],
         "invalid_citations": [],
-        "rounds": 1,
-        "seconds": 2.76,
+        "rounds": 2,
+        "seconds": 3.23,
         "abstained": true
       },
       {
@@ -1428,19 +1414,19 @@
         "insufficient": true,
         "cited": [],
         "invalid_citations": [],
-        "rounds": 2,
-        "seconds": 5.45,
+        "rounds": 1,
+        "seconds": 1.94,
         "abstained": true
       },
       {
         "id": "u4",
         "type": "unanswerable",
-        "answer": "The provided sources do not contain information about who won the 2022 FIFA World Cup.",
+        "answer": "The provided sources do not contain information about the winner of the 2022 FIFA World Cup.",
         "insufficient": true,
         "cited": [],
         "invalid_citations": [],
-        "rounds": 2,
-        "seconds": 3.76,
+        "rounds": 1,
+        "seconds": 2.83,
         "abstained": true
       }
     ]
