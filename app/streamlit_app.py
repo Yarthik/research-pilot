@@ -149,7 +149,9 @@ def render_result(result: dict, prefix: str) -> None:
     # Display only: sources numbered 1..n in the order the answer cites them; the stored result keeps its own.
     answer, citations = renumber_citations(result["answer"], citations)
     st.markdown(answer_html(answer, citations, prefix), unsafe_allow_html=True)
-    if result.get("insufficient"):  # the answer says what's missing; this says what to try next
+    # The answer says what's missing; this says what to try next, unless no question can be asked any more
+    # (the limit notice under the chat says that instead).
+    if result.get("insufficient") and not blocked:
         hint = declined_hint(bool(citations), uploads=session_uploads, can_edit=can_edit, noun=library_noun)
         st.info(hint, icon=":material/lightbulb:")
     ui.source_grid(citations, answer, prefix)

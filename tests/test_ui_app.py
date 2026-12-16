@@ -395,6 +395,26 @@ def test_a_declined_question_keeps_the_models_reason_and_suggests_a_next_step(
     assert [i.value for i in at.info] == [hint]  # the same when the history is replayed
 
 
+@pytest.mark.parametrize(
+    "env, notice",
+    [
+        ({"DEMO_MAX_QUESTIONS": "1"}, "Thanks for trying ResearchPilot!"),
+        ({"DEMO_DAILY_QUESTIONS": "1"}, "The demo has reached its daily question limit"),
+    ],
+)
+def test_no_next_step_hint_once_the_limit_is_reached(loaded_retriever, fake_llm, monkeypatch, day, env, notice):
+    # "Try a question about…" would contradict the limit notice right under it.
+    _declined(fake_llm)
+    at = _app(monkeypatch, **env).run()
+    at.chat_input[0].set_value("What learning rate was used to train GPT-4?").run()
+    assert not at.exception
+    assert any("they are about LoRA and attention" in m.value for m in at.markdown)  # the answer itself stays
+    assert len(at.info) == 1 and notice in at.info[0].value
+    assert at.chat_input[0].disabled
+    at.run()
+    assert len(at.info) == 1 and notice in at.info[0].value  # and when the history is replayed
+
+
 def test_an_unexpected_failure_shows_a_friendly_message_and_is_not_counted(loaded_retriever, monkeypatch):
     import sys
 

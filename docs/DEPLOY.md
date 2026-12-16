@@ -169,9 +169,9 @@ Mount a volume at `/app/storage` to keep the index across restarts.
 
 ## Checklist before sharing the link
 
-- [ ] The sidebar lists the five papers with clean titles (or `/health` on the API shows a non-zero chunk count), and the heading reads "Ask questions about five landmark AI papers"
-- [ ] One example question returns an answer with citations
-- [ ] `ALLOW_INGEST=false` on public deployments: under *Library* the sidebar says "Shared with every visitor · read-only" and there is no *Manage library* section
-- [ ] "N questions left" shows under the message box if `DEMO_MAX_QUESTIONS` is set
-- [ ] With `ALLOW_SESSION_UPLOADS = "true"`: a small PDF attached with the + button can be asked about, a second browser (or a private window) doesn't see it, and its chip's ✕ removes it
+- [ ] The landing page shows the heading "ResearchPilot", the subtitle "Ask a question. The agent searches, checks its evidence, searches again if needed, and answers with citations." and a line "In the library: …" naming the five papers (Attention Is All You Need, RAG, ReAct, LoRA, Chain-of-Thought); the sidebar's *Library* lists them too (or `/health` on the API shows a non-zero chunk count)
+- [ ] One of the four suggestion cards under the message box ("Ask a question…") returns an answer with numbered citation chips and a *Sources* grid; clicking a card opens the passage
+- [ ] `ALLOW_INGEST=false` on public deployments: under *Library* the sidebar says "Shared with every visitor · read-only" and there is no *Manage library* expander
+- [ ] "N questions left" shows under the message box if `DEMO_MAX_QUESTIONS` or `DEMO_DAILY_QUESTIONS` is set (the smaller of the two); once it reaches zero, the message box says "Demo limit reached" and a "Thanks for trying ResearchPilot!" notice explains the limit
+- [ ] With `ALLOW_SESSION_UPLOADS = "true"`: a small PDF attached with the + button can be asked about, it appears under *Your documents* ("Private to this tab · removed after an hour idle"), a second browser (or a private window) doesn't see it, and its chip's ✕ removes it
 - [ ] The API key is set as a *secret* (Community Cloud's Secrets box or a Hugging Face *Secret*), never in a file, and `.env` is not committed

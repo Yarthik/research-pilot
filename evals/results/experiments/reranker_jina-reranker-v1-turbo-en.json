@@ -1,20 +1,21 @@
 {
   "meta": {
-    "date": "2026-10-04 18:35 UTC",
+    "date": "2026-12-16 14:26 UTC",
     "llm": "groq/openai/gpt-oss-120b",
     "embedding_model": "BAAI/bge-small-en-v1.5",
     "reranker_model": "jinaai/jina-reranker-v1-turbo-en",
     "chunk_size": 1000,
     "chunk_overlap": 150,
-    "k": 5
+    "k": 5,
+    "labels": "62fb5dd5e35f"
   },
   "summary": {
     "hybrid_rerank": {
       "questions": 25,
       "hit_rate@5": 0.96,
-      "mrr@5": 0.7913,
+      "mrr@5": 0.7713,
       "multi_doc_source_recall@5": 0.625,
-      "latency_ms_p50": 1439.1
+      "latency_ms_p50": 1247.0
     }
   },
   "never_found": [
@@ -25,7 +26,7 @@
       {
         "id": "t1",
         "type": "single",
-        "latency_ms": 12308.5,
+        "latency_ms": 3551.6,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
@@ -34,7 +35,7 @@
       {
         "id": "t2",
         "type": "single",
-        "latency_ms": 2505.5,
+        "latency_ms": 1651.8,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -43,7 +44,7 @@
       {
         "id": "t3",
         "type": "single",
-        "latency_ms": 1465.6,
+        "latency_ms": 1161.6,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -52,7 +53,7 @@
       {
         "id": "t4",
         "type": "single",
-        "latency_ms": 1493.9,
+        "latency_ms": 1304.1,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -61,7 +62,7 @@
       {
         "id": "t5",
         "type": "single",
-        "latency_ms": 1707.0,
+        "latency_ms": 1374.9,
         "hit": 1.0,
         "reciprocal_rank": 0.3333333333333333,
         "first_relevant_rank": 3,
@@ -70,7 +71,7 @@
       {
         "id": "r1",
         "type": "single",
-        "latency_ms": 1858.7,
+        "latency_ms": 1479.4,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -79,7 +80,7 @@
       {
         "id": "r2",
         "type": "single",
-        "latency_ms": 1168.6,
+        "latency_ms": 1018.3,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -88,7 +89,7 @@
       {
         "id": "r3",
         "type": "single",
-        "latency_ms": 1110.6,
+        "latency_ms": 1038.0,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -97,7 +98,7 @@
       {
         "id": "r4",
         "type": "single",
-        "latency_ms": 1278.5,
+        "latency_ms": 1806.1,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
@@ -106,7 +107,7 @@
       {
         "id": "re1",
         "type": "single",
-        "latency_ms": 1085.4,
+        "latency_ms": 1607.1,
         "hit": 1.0,
         "reciprocal_rank": 0.25,
         "first_relevant_rank": 4,
@@ -115,7 +116,7 @@
       {
         "id": "re2",
         "type": "single",
-        "latency_ms": 1439.1,
+        "latency_ms": 1154.0,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -124,7 +125,7 @@
       {
         "id": "re3",
         "type": "single",
-        "latency_ms": 1266.0,
+        "latency_ms": 1360.0,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -133,7 +134,7 @@
       {
         "id": "re4",
         "type": "single",
-        "latency_ms": 1344.7,
+        "latency_ms": 1015.0,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -142,7 +143,7 @@
       {
         "id": "l1",
         "type": "single",
-        "latency_ms": 1188.2,
+        "latency_ms": 1026.1,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -151,7 +152,7 @@
       {
         "id": "l2",
         "type": "single",
-        "latency_ms": 1984.3,
+        "latency_ms": 1247.0,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -160,7 +161,7 @@
       {
         "id": "l3",
         "type": "single",
-        "latency_ms": 1517.9,
+        "latency_ms": 2162.5,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -169,7 +170,7 @@
       {
         "id": "l4",
         "type": "single",
-        "latency_ms": 2594.6,
+        "latency_ms": 2045.7,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -178,7 +179,7 @@
       {
         "id": "l5",
         "type": "single",
-        "latency_ms": 1592.9,
+        "latency_ms": 2120.2,
         "hit": 0.0,
         "reciprocal_rank": 0.0,
         "first_relevant_rank": null,
@@ -187,7 +188,7 @@
       {
         "id": "c1",
         "type": "single",
-        "latency_ms": 990.4,
+        "latency_ms": 1239.1,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -196,7 +197,7 @@
       {
         "id": "c2",
         "type": "single",
-        "latency_ms": 2250.5,
+        "latency_ms": 1635.7,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
@@ -205,7 +206,7 @@
       {
         "id": "c3",
         "type": "single",
-        "latency_ms": 885.4,
+        "latency_ms": 910.0,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
@@ -214,16 +215,16 @@
       {
         "id": "m1",
         "type": "multi",
-        "latency_ms": 1272.3,
+        "latency_ms": 1011.8,
         "hit": 1.0,
-        "reciprocal_rank": 1.0,
-        "first_relevant_rank": 1,
+        "reciprocal_rank": 0.5,
+        "first_relevant_rank": 2,
         "source_recall": 1.0
       },
       {
         "id": "m2",
         "type": "multi",
-        "latency_ms": 1227.1,
+        "latency_ms": 1097.4,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
@@ -232,7 +233,7 @@
       {
         "id": "m3",
         "type": "multi",
-        "latency_ms": 928.3,
+        "latency_ms": 886.1,
         "hit": 1.0,
         "reciprocal_rank": 0.2,
         "first_relevant_rank": 5,
@@ -241,7 +242,7 @@
       {
         "id": "m4",
         "type": "multi",
-        "latency_ms": 1473.4,
+        "latency_ms": 1227.5,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
