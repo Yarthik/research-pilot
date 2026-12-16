@@ -289,9 +289,10 @@ because that take's badge read 23.9 s (Groq was slow; README 2-round p95 is 10.0
 The hero GIF has the tiles' hairline and rounded corners (corners transparent, 1-bit), written by Pillow: ffmpeg's
 GIF encoder stores whole frames once the palette has a transparent colour (17 MB vs 454 KB). The tiles are a
 borderless centred <p> (3 x width=32%) with one caption line, no table (GitHub draws cell borders); the caption is
-plain paragraph text (no <sub>, which GitHub renders tiny). demo.gif predates the chip-group fix ("HotpotQA" ends a
-line, its chips start the next); a re-record on 2026-12-17 searched 2 rounds but the model wrote no inline markers
-(only the "Based on" line), so the old GIF was kept.
+plain paragraph text (no <sub>, which GitHub renders tiny). demo.gif was re-recorded on 2026-12-17 after the
+chip-group fix (the first try wrote no inline markers, only the "Based on" line; the second, 2 rounds, 7.1 s, chips
+[1][2] and [2], qualified): 11.47 s, 467 KB. In that take card 2 was drawn 1.45 s after the answer text, so those
+frames are skipped like the collapse blink (cut from the last live-steps frame to the complete answer).
 
 **Tests:** 462 collected = 461 fast (`-m "not slow"`) + 1 slow; ruff clean (readme-visuals, 2026-12-17). Update when it changes.
 
