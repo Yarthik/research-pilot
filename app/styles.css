@@ -243,7 +243,7 @@ a.rp-cite {
   color: inherit !important; text-decoration: none !important; background: var(--rp-accent-tint);
 }
 @media (hover: hover) { a.rp-cite:hover { background: var(--rp-accent); color: #fff !important; } }
-/* An answer with sources but no inline markers ends with "Sources: 1 2 3" (render.sources_line). */
+/* An answer with sources but no inline markers ends with "Based on 1 2 3" (render.sources_line). */
 [data-testid="stChatMessageContent"] p.rp-sources-line { font-size: var(--rp-fs-small); }
 .rp-sources-label { color: var(--rp-muted); }
 

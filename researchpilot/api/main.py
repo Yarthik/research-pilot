@@ -74,8 +74,72 @@ def _auto_ingest_samples() -> None:
         log.exception("auto-ingest of sample sources failed")
 
 
+UNEXPECTED_ERROR = "The answer couldn't be generated because of an unexpected error. Please try again in a moment."
+BODY_OVERHEAD = 1024 * 1024  # room for multipart boundaries and headers around a file at the upload cap
+
+
+class _BodyTooLarge(HTTPException):
+    def __init__(self, limit_mb: int) -> None:
+        super().__init__(status_code=413, detail=f"Request body is larger than the {limit_mb} MB upload limit")
+
+
+class BodySizeLimit:
+    """ASGI middleware: 413 for a request body over the upload cap (MAX_UPLOAD_MB plus multipart overhead).
+
+    A declared Content-Length is checked before anything is read; a body without one (chunked) is
+    counted as it arrives and stopped as soon as it passes the cap.
+    """
+
+    def __init__(self, app, max_bytes: int | None = None, limit_mb: int | None = None) -> None:
+        self.app = app
+        settings = get_settings()
+        self.limit_mb = limit_mb or settings.max_upload_mb
+        self.max_bytes = max_bytes or self.limit_mb * 1024 * 1024 + BODY_OVERHEAD
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        declared = dict(scope.get("headers") or []).get(b"content-length")
+        if declared is not None and declared.isdigit() and int(declared) > self.max_bytes:
+            return await self._reject(scope, receive, send)
+
+        received = 0
+        started = False
+
+        async def counting_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise _BodyTooLarge(self.limit_mb)
+            return message
+
+        async def watching_send(message):
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, counting_receive, watching_send)
+        except _BodyTooLarge:  # raised outside FastAPI's own exception handling
+            if started:
+                raise
+            await self._reject(scope, receive, send)
+
+    async def _reject(self, scope, receive, send):
+        response = JSONResponse(status_code=413, content={"detail": _BodyTooLarge(self.limit_mb).detail})
+        await response(scope, receive, send)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    if settings.allow_ingest and not settings.api_key:
+        log.warning(
+            "Ingestion is on (ALLOW_INGEST=true) and no API_KEY is set: anyone who can reach this API can add "
+            "and delete documents. Set API_KEY, or ALLOW_INGEST=false for a read-only deployment."
+        )
     if os.environ.get("AUTO_INGEST_SAMPLES", "").lower() in {"1", "true", "yes"}:
         threading.Thread(target=_auto_ingest_samples, daemon=True).start()
     yield
@@ -89,6 +153,7 @@ def create_app() -> FastAPI:
         version=__version__,
         description="Agentic research assistant: hybrid retrieval + a self-correcting LangGraph agent with citations.",
     )
+    app.add_middleware(BodySizeLimit)  # inside CORS, so a 413 still carries the CORS headers
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
@@ -102,7 +167,8 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(LLMRateLimitError)
     async def _llm_rate_limited(_request, exc: LLMRateLimitError):
-        return JSONResponse(status_code=429, content={"detail": str(exc), "daily": exc.daily})
+        content = {"detail": str(exc), "daily": exc.daily, "too_large": exc.too_large}
+        return JSONResponse(status_code=429, content=content)
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
     def health() -> HealthResponse:
@@ -204,11 +270,19 @@ def create_app() -> FastAPI:
                 ):
                     yield json.dumps(event, default=str) + "\n"
             except LLMRateLimitError as exc:  # already logged; send a typed event clients can show nicely
-                event = {"type": "error", "code": "rate_limit", "detail": str(exc), "daily": exc.daily}
+                event = {
+                    "type": "error",
+                    "code": "rate_limit",
+                    "detail": str(exc),
+                    "daily": exc.daily,
+                    "too_large": exc.too_large,
+                }
                 yield json.dumps(event) + "\n"
-            except Exception as exc:
+            except LLMConfigError as exc:  # for whoever runs the service, as /ask's 503
+                yield json.dumps({"type": "error", "code": "config", "detail": str(exc)}) + "\n"
+            except Exception:  # the details go to the log only: they can hold paths, hosts or provider text
                 log.exception("streaming request failed")
-                yield json.dumps({"type": "error", "detail": str(exc)}) + "\n"
+                yield json.dumps({"type": "error", "code": "internal", "detail": UNEXPECTED_ERROR}) + "\n"
 
         return StreamingResponse(events(), media_type="application/x-ndjson")
 

@@ -40,6 +40,8 @@ UNSUPPORTED_ANSWER = (
     "I can't answer this from the documents: the passages I found don't state it, so any answer would go "
     "beyond what they say."
 )
+# When the model can't be reached for the answer at all (not a rate limit): the details go to the log only.
+LLM_FAILED_ANSWER = "Sorry, the language model couldn't write an answer this time. Please try again in a moment."
 
 
 def _elapsed(start: float) -> float:
@@ -379,7 +381,7 @@ def generate(state: ResearchState) -> dict:
             raise
         except Exception as inner:
             log.error("answer generation failed: %s", inner)
-            answer = f"Sorry, the language model request failed: {str(inner)[:200]}"
+            answer = LLM_FAILED_ANSWER
             listed, insufficient = [], True
 
     # Trust the markers actually written in the text over the model's self-reported list.

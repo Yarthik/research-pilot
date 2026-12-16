@@ -28,7 +28,7 @@ from ..caching import build_once
 from ..config import get_settings
 from ..ingestion import quality
 from ..ingestion.chunking import Chunk, chunk_document
-from ..ingestion.loaders import Document, decode_text, load_pdf_bytes
+from ..ingestion.loaders import MAX_PDF_PAGES, Document, decode_text, load_pdf_bytes
 from .bm25 import BM25Index
 from .hybrid import HybridRetriever
 
@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 
 MAX_FILES = 2  # per session
 MAX_FILE_MB = 5
-MAX_PDF_PAGES = 50
+# MAX_PDF_PAGES (50) comes from ingestion/loaders.py: downloaded PDFs are read up to the same page.
 MAX_CHARS = 400_000  # per file, about 50 dense pages: bounds the chunks (and memory) of a text-heavy file
 MAX_SESSIONS = 10  # sessions holding uploads at the same time
 IDLE_SECONDS = 3600  # uploads of a session idle for longer are removed

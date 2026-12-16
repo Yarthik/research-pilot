@@ -145,7 +145,7 @@ Review pass (2026-10-23, same branch `chat-context`; reviewed by the owner and m
   harness; phones and tablet as touch devices), `make_sheets.py`, the review file, a contact sheet, before/after
   sheets against the previous commit (a git worktree served on port 8605), WebKit and Firefox probes.
 
-Stage 7 fixes, batch A: UI (2026-12-16, branch `polish-ui`; pushed for a preview deployment, not merged yet):
+Stage 7 fixes, batch A: UI (2026-12-16, branch `polish-ui`; merged to main as 421f163):
 - H1: display-only citation renumbering. `render.renumber_citations(answer, citations)` numbers cited sources
   1..n by first appearance (markers: single, lists, ranges; code and all four maths delimiters untouched; a
   marker that is already right is kept as written; sources only in `cited_sources` go last) and adds
@@ -173,8 +173,60 @@ Stage 7 fixes, batch A: UI (2026-12-16, branch `polish-ui`; pushed for a preview
   `render.sources_line`: a muted "Sources:" label then chips 1..n (copies as "Sources: [1, 2, 3]"). Agent,
   prompts, API and eval unchanged. (2) Card snippets use `render.card_snippet` = `mark_mid_sentence(best_snippet(...))`,
   so a snippet at a chunk's lower-case start gets "…" like the dialog (nothing cut).
+- The no-marker line's label is now "Based on" (batch B), not "Sources:", since the SOURCES heading sits right under it.
 
-**Tests:** 370 collected = 369 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `polish-ui`, 2026-12-16). Update when it changes.
+Stage 7 fixes, batch B: hardening (2026-12-16, branch `hardening`; pushed, not merged yet):
+- H3 (SSRF): `loaders.load_url` allows only http(s); `check_public_url` resolves the host (`resolve_host`,
+  getaddrinfo) and refuses it unless EVERY address is public (`is_public_address`: private, loopback,
+  link-local, reserved, multicast, unspecified, IPv4-mapped IPv6 all refused). Redirects are followed by hand,
+  at most `MAX_REDIRECTS` = 5, each hop checked before it is requested. The body is streamed and capped at
+  MAX_UPLOAD_MB (Content-Length checked first); a PDF is read up to `loaders.MAX_PDF_PAGES` = 50, the
+  constant session.py now imports. The five sample papers are 15-43 pages, so the corpus is unchanged
+  (all five downloaded through the new loader on 2026-12-16). Not covered: DNS rebinding between the check
+  and httpx's own lookup (would need pinning the IP with sni_hostname). The CLI's `ingest` URLs go through
+  the same check, so a localhost URL is refused there too. Tests: `tests/test_url_safety.py`
+  (httpx.MockTransport + a fake resolver). docker-compose publishes the API on 127.0.0.1:8000;
+  `CORS_ORIGINS` defaults to `http://localhost:8501,http://127.0.0.1:8501` (was "*"); the API's lifespan
+  logs a warning when ALLOW_INGEST is on and API_KEY unset.
+- M6: `api.main.BodySizeLimit` (pure ASGI, inside CORS): 413 when Content-Length or the counted bytes of a
+  chunked body pass MAX_UPLOAD_MB + 1 MB multipart allowance (`BODY_OVERHEAD`). It raises an HTTPException
+  subclass from `receive`, because FastAPI turns any other body-reading error into a 400.
+- H4: `DEMO_DAILY_QUESTIONS` (unset = unlimited): `app/budget.DailyBudget` (lock; `take` checks and counts in
+  one step) in `st.cache_resource(max_entries=3)` keyed by `budget.utc_today()`. Taken just before a question
+  is queued (after attachments pass their checks); `pending["budget_day"]` records the day so
+  `refund_question` gives it back to that day (rate limit, failure, held-back file, clarification), exactly
+  where `questions_asked` is refunded. Used up: `render.DAILY_LIMIT_NOTICE` (resets 00:00 UTC / 5:30 AM IST),
+  the composer disabled with "Demo limit reached", no suggestions. If another visitor took the last question
+  after the page was drawn, the question is silently not sent and the rerun shows the notice (Streamlit
+  won't put text back into a disabled chat box). The questions-left meter stays per session. A restart resets
+  the count (documented in DEPLOY.md). AppTest tests use the `day` fixture (patches `budget.utc_today`,
+  clears st.cache_resource).
+- L1: chat box `max_chars=MAX_QUESTION_CHARS` (2000, from `api/schemas.py`, also AskRequest's cap).
+  `llm.is_request_too_large` (HTTP 413, or "Request too large": Groq's text for a request over the TPM/OTPM
+  limit, which also says "per minute" and "billing") -> `LLMRateLimitError(too_large=True)`;
+  `render.rate_limit_notice(daily, too_large)` asks for a shorter question. The API's 429 body and the stream's
+  rate_limit event carry `too_large`; ApiBackend passes it through. Still a rate-limit error everywhere else
+  (refunds, eval quota stop, retries).
+- M7: `render.unlink_unsourced` (called by `answer_html` on prose segments, before chips): a Markdown
+  link/image, a bare http(s):// or www. URL, or a link definition ("[1]: url") stays a link only if
+  `url_in_passages` finds the URL in a cited passage (scheme, "www." and trailing punctuation ignored, case
+  ignored, must match a whole URL, not a prefix or inside another host). Otherwise: link text only (a
+  "[1](url)" keeps its marker so it becomes a chip), bare URLs split by `<span class="rp-url">https:</span>//`
+  (or `<span>w</span>ww.`), and any leftover "](" escaped. Display only; code and maths untouched. Checked
+  in Chromium on a real Streamlit page: a backslash escape (`https\://`) does NOT stop Streamlit's autolinks
+  (they are found per text node after escapes are resolved), and a span around "www." alone still links
+  "http://www"; the test helper `_links` in test_render.py models exactly that.
+- L2: `nodes.LLM_FAILED_ANSWER` replaces "Sorry, the language model request failed: <provider text>";
+  `/ask/stream` sends `{"type": "error", "code": "internal", "detail": UNEXPECTED_ERROR}` (config errors
+  keep their message, code "config"); details are logged. Trace steps still carry `error` text (the eval
+  reads it), and the UI shows those only as "the model call failed".
+- L3: `ingest_document` embeds before `delete_source`, so a failed embedding keeps the old copy (test checked
+  to fail on the old order). L4: the API-key test is parametrised over every APIRoute except /health (a test
+  pins the list); /health, /docs and /openapi.json stay public. L5: ruff 0.16.10, pytest 9.1.1, pytest-cov
+  7.1.0 pinned in requirements-dev.txt. L6: .dockerignore has .env, .env.* (not .env.example) and
+  .streamlit/secrets.toml.
+
+**Tests:** 446 collected = 445 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `hardening`, 2026-12-16). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets

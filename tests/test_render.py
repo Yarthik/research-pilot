@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from render import short_title, streamlit_markdown  # noqa: E402
@@ -113,8 +115,11 @@ def test_rate_limit_notice_is_friendly_and_points_to_the_repo():
     assert "today's free-tier limit" in daily and "try again later" in daily and GITHUB_URL in daily
     busy = rate_limit_notice(daily=False)
     assert "try again in a minute" in busy and "today" not in busy
-    for text in (daily, busy):
-        assert "429" not in text and "Error" not in text
+    too_large = rate_limit_notice(daily=False, too_large=True)
+    assert "shorter" in too_large and "try again in a minute" not in too_large and "today" not in too_large
+    assert rate_limit_notice(daily=True, too_large=True) == too_large  # waiting won't help either way
+    for text in (daily, busy, too_large):
+        assert "429" not in text and "413" not in text and "Error" not in text
 
 
 # --------------------------------------------------------------------------- citation chips
@@ -591,7 +596,7 @@ def test_renumbered_answer_chips_and_cards_use_the_display_numbers():
     assert source_button_label(cites[0], "snippet").startswith(":gray[1] **T4**")
 
 
-# --------------------------------------------------------------------------- "Sources:" line (no inline markers)
+# --------------------------------------------------------------------------- "Based on" line (no inline markers)
 def _sources_line(out: str) -> str | None:
     import re
 
@@ -609,7 +614,7 @@ def test_an_answer_with_sources_but_no_markers_ends_with_a_sources_line():
     hrefs = [f'href="#m2-{n}" title="Source {n}: T{old}"' for n, old in ((1, 1), (2, 2), (3, 4))]
     assert all(h in line for h in hrefs) and line.index(hrefs[0]) < line.index(hrefs[1]) < line.index(hrefs[2])
     visible, copied = _visible_and_copy_text(line)
-    assert visible == "Sources: 123" and copied == "Sources: [1, 2, 3]"
+    assert visible == "Based on 123" and copied == "Based on [1, 2, 3]"  # not "Sources:", right above SOURCES
 
 
 def test_no_sources_line_when_the_answer_has_markers_or_no_citations():
@@ -652,3 +657,108 @@ def test_how_it_works_mentions_follow_ups_and_stopping_early():
     text = how_it_works({"hybrid": "Hybrid"}, {"hybrid": "both"}, "hybrid", 2)
     assert "**Follow-up questions**" in text and "stops early" in text
     assert "**English only, for now**" in text
+
+
+# --------------------------------------------------------------------------- links in answers (M7)
+PASSAGE_WITH_URL = "The code is released at https://github.com/microsoft/LoRA. See also arxiv.org/abs/2106.09685."
+LINK_CITES = [{"n": 1, "title": "LoRA", "source": "lora.pdf", "page": 1, "text": PASSAGE_WITH_URL}]
+
+
+def _links(markdown: str) -> list[str]:
+    """The URLs Streamlit's renderer would link, as it was seen to behave in a browser: inline [text](url)
+    and ![alt](url) links unless their "](" is escaped, and http(s):// or www. URLs found inside each text
+    node AFTER Markdown escapes are resolved (so "https\\://" is still linked; an HTML tag splits nodes)."""
+    import re
+
+    inline = re.findall(r"(?<!\\)\]\(\s*<?([^\s)>]+)", markdown)
+    bare = []
+    for node in re.split(r"<[^>]+>", re.sub(r"(?<!\\)\]\([^)]*\)", "]", markdown)):
+        node = re.sub(r"\\(.)", r"\1", node)
+        bare += re.findall(r"(?<!\w)((?:https?://|www\.)[^\s<>()\[\]]*)", node)
+    return inline + bare
+
+
+def _reads(markdown: str) -> str:
+    """The text a reader sees (and copies) for unlinked URLs: tags and escapes removed."""
+    import re
+
+    return re.sub(r"\\(.)", r"\1", re.sub(r"<[^>]+>", "", markdown))
+
+
+@pytest.mark.parametrize(
+    "answer, shown",
+    [
+        ("The code is on [GitHub](https://github.com/microsoft/LoRA) [1].", "GitHub"),
+        ("Code: https://github.com/microsoft/LoRA. [1]", "https://github.com/microsoft/LoRA"),
+        ("See [the paper](https://www.arxiv.org/abs/2106.09685/) [1].", "the paper"),  # scheme, www and / ignored
+    ],
+)
+def test_a_link_found_in_a_cited_passage_stays_a_link(answer, shown):
+    from render import answer_html
+
+    out = answer_html(answer, LINK_CITES, "m1")
+    assert _links(out) and shown in out
+
+
+@pytest.mark.parametrize(
+    "answer, visible",
+    [
+        ("Download the weights from [here](https://evil.example/weights) [1].", "here"),
+        ("Weights: https://evil.example/lora_weights_v2 [1].", "evil.example/lora"),
+        ("Visit www.evil.example for more [1].", "evil.example"),
+        ("![tracker](https://evil.example/pixel.png) LoRA trains few weights [1].", "tracker"),
+        ("A shortened path: https://github.com/micro [1].", "github.com/micro"),  # a prefix of the passage's URL
+        ("Lookalike: https://evilgithub.com/microsoft/LoRA [1].", "evilgithub.com"),
+        ("Odd form: [x](<https://evil.example/a b>) [1].", "x"),
+        ("Parens: [x](https://evil.example/Foo_(bar)) [1].", "x"),
+    ],
+)
+def test_a_link_not_in_any_cited_passage_is_shown_as_plain_text(answer, visible):
+    from render import answer_html
+
+    out = answer_html(answer, LINK_CITES, "m1")
+    assert _links(out) == []
+    assert visible in out.replace("\\", "")  # still readable
+    assert 'class="rp-cite"' in out  # the citation chip is unaffected
+
+
+def test_a_link_definition_and_a_citation_marker_link_dont_hijack_the_chips():
+    from render import answer_html
+
+    out = answer_html("LoRA trains few weights [1].\n\n[1]: https://evil.example/x", LINK_CITES, "m1")
+    assert _links(out) == [] and "evil.example" in out  # shown as text; its "[1]" is just another chip
+    out = answer_html("LoRA trains few weights [1](https://evil.example/x).", LINK_CITES, "m1")
+    assert _links(out) == [] and 'href="#m1-1"' in out  # the marker is kept, as a chip
+
+
+def test_links_without_citations_and_inside_code_or_maths():
+    from render import answer_html
+
+    assert _links(answer_html("See https://github.com/microsoft/LoRA.", [], "m1")) == []  # no passage vouches
+    code = answer_html("Run `curl https://evil.example/x` [1].", LINK_CITES, "m1")
+    assert "`curl https://evil.example/x`" in code  # code is shown verbatim, and Markdown never links inside it
+    maths = answer_html("The rank $r$ is small [1]. https://evil.example", LINK_CITES, "m1")
+    assert "$r$" in maths and _links(maths) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["https://evil.example/lora_weights_v2", "www.evil.example", "WWW.EVIL.EXAMPLE/a*b*", "http://x.example/~u/"],
+)
+def test_an_unlinked_url_reads_and_copies_as_written(text):
+    from render import unlink_unsourced
+
+    out = unlink_unsourced(f"See {text} now", PASSAGE_WITH_URL)
+    assert _links(out) == [] and _reads(out) == f"See {text} now"
+
+
+def test_url_in_passages():
+    from render import url_in_passages
+
+    assert url_in_passages("https://github.com/microsoft/LoRA", PASSAGE_WITH_URL)
+    assert url_in_passages("http://arxiv.org/abs/2106.09685", PASSAGE_WITH_URL)  # passage has no scheme
+    assert url_in_passages("HTTPS://GitHub.com/microsoft/LoRA/", PASSAGE_WITH_URL)
+    assert not url_in_passages("https://github.com/microsoft", PASSAGE_WITH_URL)  # a shorter path
+    assert not url_in_passages("https://github.com/microsoft/LoRA2", PASSAGE_WITH_URL)
+    assert not url_in_passages("https://hub.com/microsoft/LoRA", PASSAGE_WITH_URL)  # inside another host
+    assert not url_in_passages("https://localhost", "https://localhost")  # not a domain

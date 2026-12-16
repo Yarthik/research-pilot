@@ -176,15 +176,17 @@ def test_generate_falls_back_to_plain_text(fake_llm):
     assert [c["n"] for c in out["citations"]] == [1]
 
 
-def test_generate_survives_total_llm_failure(fake_llm, monkeypatch):
+def test_generate_survives_total_llm_failure_with_a_generic_answer(fake_llm, monkeypatch, caplog):
     fake_llm.responses["Answer"] = [ValueError("bad JSON")]
 
     def broken(_prompt):
-        raise RuntimeError("API down")
+        raise RuntimeError("API down at https://internal.example:8443 for org_secret")
 
     monkeypatch.setattr(fake_llm, "invoke", broken)
     out = nodes.generate({"question": "q", "evidence": EVIDENCE})
-    assert "API down" in out["answer"] and out["insufficient"] is True
+    assert out["answer"] == nodes.LLM_FAILED_ANSWER and out["insufficient"] is True and out["citations"] == []
+    assert "internal.example" not in out["answer"] and "org_secret" not in out["answer"]  # details: the log only
+    assert "API down at https://internal.example:8443" in caplog.text
 
 
 def test_generate_without_evidence(fake_llm):

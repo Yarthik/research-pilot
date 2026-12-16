@@ -132,7 +132,7 @@ class ApiBackend:
             if response.status_code == 429:  # the API's LLM provider is rate-limited
                 from researchpilot.llm import LLMRateLimitError
 
-                raise LLMRateLimitError(daily=bool(body.get("daily")))
+                raise LLMRateLimitError(daily=bool(body.get("daily")), too_large=bool(body.get("too_large")))
             raise RuntimeError(f"API error {response.status_code}: {detail}")
         return response
 
@@ -182,7 +182,7 @@ class ApiBackend:
                     if event.get("code") == "rate_limit":
                         from researchpilot.llm import LLMRateLimitError
 
-                        raise LLMRateLimitError(daily=bool(event.get("daily")))
+                        raise LLMRateLimitError(daily=bool(event.get("daily")), too_large=bool(event.get("too_large")))
                     raise RuntimeError(event.get("detail", "unknown error"))
                 yield event
 

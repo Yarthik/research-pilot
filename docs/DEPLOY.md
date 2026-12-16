@@ -47,6 +47,7 @@ Community Cloud runs `app/streamlit_app.py` straight from the GitHub repository,
    | `AUTO_INGEST_SAMPLES` | The first page load downloads and ingests the five sample papers. |
    | `ALLOW_INGEST` | `false` hides upload, URL ingest and delete, so visitors can ask but not change the documents. |
    | `DEMO_MAX_QUESTIONS` | Questions per visitor session, to protect the free Groq quota (see [below](#protecting-the-groq-quota)). |
+   | `DEMO_DAILY_QUESTIONS` | Optional: questions per day for all visitors together, reset at 00:00 UTC (see [below](#protecting-the-groq-quota)). |
    | `ALLOW_SESSION_UPLOADS` | `"true"` lets each visitor add up to 2 private files (PDF, TXT or MD; 5 MB each, of which the first 50 pages are searched) next to the shared papers, while `ALLOW_INGEST = "false"` keeps the shared papers read-only. See [Private uploads](#private-uploads-allow_session_uploads). |
 
    Put every secret at the top level of the file (not under a `[section]`) and quote the values, including `"true"`, `"false"` and numbers. Top-level secrets become environment variables, which is how the app reads its settings. Streamlit itself skips unquoted TOML booleans such as `ALLOW_INGEST = false`; the app has a fallback for that, but quoting is the safer habit.
@@ -92,7 +93,9 @@ The limits are constants at the top of `researchpilot/retrieval/session.py`.
 
 ### Protecting the Groq quota
 
-A question costs about 2-3 LLM calls and roughly 3-6K tokens. Groq's free tier allows 200K tokens a day for `gpt-oss-120b`, so the whole app can serve roughly 30-60 questions a day. `DEMO_MAX_QUESTIONS` is per browser session: it stops one visitor from using up the day's quota, but a new session starts again at zero, and Groq's daily limit remains the hard cap.
+A question costs about 2-3 LLM calls and roughly 3-6K tokens. Groq's free tier allows 200K tokens a day for `gpt-oss-120b`, so the whole app can serve roughly 30-60 questions a day. `DEMO_MAX_QUESTIONS` is per browser session: it stops one visitor from using up the day's quota, but a new session starts again at zero.
+
+`DEMO_DAILY_QUESTIONS` caps the questions of all sessions together per UTC day (for example `"40"`, below what the Groq quota allows). When it is used up, every visitor sees "The demo has reached its daily question limit … It resets at 00:00 UTC (5:30 AM IST)" and the message box is disabled, as with the per-session limit; a question that couldn't be answered (rate limit, error) is given back. The count is kept in the app's memory, so a restart (a reboot, a secrets change, a push to `main`, or the app waking up) resets it to zero. That is acceptable for a demo; Groq's daily limit remains the hard cap.
 
 When the quota (or a per-minute limit) is used up, visitors see a friendly "the demo has reached today's free-tier limit" message with a link to the GitHub repo instead of an error, and a question that couldn't be answered doesn't count towards their allowance. The provider's own error text, which can include organisation ids, goes only to the app log (*Manage app → logs*).
 
@@ -117,7 +120,9 @@ docker compose up --build
 - UI: http://localhost:8501
 - API: http://localhost:8000/docs
 
-The API owns the index (a named volume, `storage`) and ingests the sample papers on first start; the UI calls the API over HTTP. Set `API_KEY` in `.env` to protect the API; the UI passes it along automatically.
+The API owns the index (a named volume, `storage`) and ingests the sample papers on first start; the UI calls the API over HTTP. Set `API_KEY` in `.env` to protect the API; the UI passes it along automatically, and the API logs a warning at startup if ingestion is on without a key.
+
+The API's port is published on `127.0.0.1:8000`, so only this machine reaches it (the UI uses the compose network). To expose it, change the `ports` entry in `docker-compose.yml`, set `API_KEY`, and list the browser origins that may call it in `CORS_ORIGINS` (default: the UI's, `http://localhost:8501,http://127.0.0.1:8501`).
 
 ## Option 3: Hugging Face Docker Space (needs a paid plan)
 

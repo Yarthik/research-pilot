@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import codecs
+import ipaddress
 import re
+import socket
 import unicodedata
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -207,23 +211,132 @@ def load_text_file(path: str | Path) -> Document:
     return Document(source=path.name, title=path.stem, pages=[(None, decode_text(path.read_bytes()))])
 
 
-def load_url(url: str, timeout: float = 60) -> Document:
+MAX_PDF_PAGES = 50  # pages read from a downloaded PDF or a visitor's private upload (retrieval/session.py)
+MAX_REDIRECTS = 5
+Resolver = Callable[[str, int], list[str]]  # (host, port) -> IP addresses
+
+
+def resolve_host(host: str, port: int) -> list[str]:
+    """Every address `host` resolves to (IPv4 and IPv6)."""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (socket.gaierror, UnicodeError) as exc:
+        raise LoaderError(f"could not resolve {host}") from exc
+    return list(dict.fromkeys(str(info[4][0]) for info in infos))
+
+
+def is_public_address(address: str) -> bool:
+    """False for private, loopback, link-local, reserved, multicast and unspecified addresses (IPv4 or IPv6,
+    including IPv4 addresses mapped into IPv6), and for anything that isn't an IP address."""
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])  # drop an IPv6 zone ("fe80::1%eth0")
+    except ValueError:
+        return False
+    mapped = getattr(ip, "ipv4_mapped", None)
+    if mapped is not None:
+        ip = mapped
+    blocked = ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast
+    return not (blocked or ip.is_unspecified) and ip.is_global
+
+
+def check_public_url(url, resolve: Resolver = resolve_host) -> None:
+    """Refuse a URL that isn't http(s) or whose host resolves to a non-public address (SSRF guard).
+
+    Every address the host resolves to must be public, so a name with one public and one private
+    record is refused. The check runs before each request, so each redirect hop is checked too. It
+    can't stop a DNS server that answers differently a moment later (rebinding); the service also
+    runs with ingestion off on a public demo.
+    """
     import httpx
 
+    parsed = httpx.URL(str(url))
+    if parsed.scheme not in ("http", "https"):
+        raise LoaderError(f"only http and https URLs can be added, not '{parsed.scheme}:'")
+    host = parsed.host
+    if not host:
+        raise LoaderError("the URL has no host name")
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    addresses = resolve(host, port)
+    if not addresses:
+        raise LoaderError(f"could not resolve {host}")
+    if not all(is_public_address(address) for address in addresses):
+        raise LoaderError(f"{host} is a private or local address, which can't be downloaded from")
+
+
+def _download(url: str, timeout: float, max_bytes: int, resolve: Resolver, transport=None) -> tuple[str, bytes]:
+    """Download `url`: (content type, body). Redirects are followed by hand (at most
+    MAX_REDIRECTS), each hop checked by check_public_url, and the body is read up to `max_bytes`."""
+    import httpx
+
+    headers = {"User-Agent": USER_AGENT}
+    with httpx.Client(timeout=timeout, follow_redirects=False, headers=headers, transport=transport) as client:
+        current = httpx.URL(url)
+        for _hop in range(MAX_REDIRECTS + 1):
+            check_public_url(current, resolve)
+            with client.stream("GET", current) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location")
+                    if not location:
+                        raise LoaderError(f"{current} redirects without a location")
+                    current = current.join(location)
+                    continue
+                response.raise_for_status()
+                declared = response.headers.get("content-length", "")
+                if declared.isdigit() and int(declared) > max_bytes:
+                    raise LoaderError(f"the download is larger than {max_bytes // (1024 * 1024)} MB")
+                body = bytearray()
+                for piece in response.iter_bytes():
+                    body += piece
+                    if len(body) > max_bytes:
+                        raise LoaderError(f"the download is larger than {max_bytes // (1024 * 1024)} MB")
+                return response.headers.get("content-type", "").lower(), bytes(body)
+        raise LoaderError(f"too many redirects (more than {MAX_REDIRECTS})")
+
+
+def _charset(content_type: str) -> str:
+    """The charset named in a Content-Type header ("text/html; charset=ISO-8859-1"), else UTF-8."""
+    match = re.search(r"charset=[\"']?([\w.:-]+)", content_type)
+    if match:
+        try:
+            return codecs.lookup(match.group(1)).name
+        except LookupError:
+            pass
+    return "utf-8"
+
+
+def load_url(
+    url: str,
+    timeout: float = 60,
+    *,
+    max_bytes: int | None = None,
+    max_pages: int | None = MAX_PDF_PAGES,
+    resolve: Resolver = resolve_host,
+    transport=None,
+) -> Document:
+    """A web page or PDF from a public http(s) URL.
+
+    Private and local addresses are refused at every redirect hop (see check_public_url), the body is
+    capped at MAX_UPLOAD_MB (`max_bytes`), and a PDF is read up to `max_pages` pages, as uploads are.
+    `resolve` and `transport` are for tests (a fake resolver and an httpx.MockTransport).
+    """
+    import httpx
+
+    if max_bytes is None:
+        from ..config import get_settings
+
+        max_bytes = get_settings().max_upload_mb * 1024 * 1024
     try:
-        response = httpx.get(url, headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=timeout)
-        response.raise_for_status()
+        content_type, content = _download(url, timeout, max_bytes, resolve, transport)
     except httpx.HTTPError as exc:
         raise LoaderError(f"could not download {url}: {exc}") from exc
 
-    content_type = response.headers.get("content-type", "").lower()
-    if "pdf" in content_type or response.content[:5] == b"%PDF-" or url.lower().endswith(".pdf"):
-        pages, title, total = _read_pdf(response.content)
+    if "pdf" in content_type or content[:5] == b"%PDF-" or url.lower().endswith(".pdf"):
+        pages, title, total = _read_pdf(content, max_pages)
         return Document(source=url, title=title or url.rstrip("/").split("/")[-1], pages=pages, total_pages=total)
 
     import trafilatura
 
-    html = response.text
+    html = content.decode(_charset(content_type), errors="replace")
     text = trafilatura.extract(html, include_comments=False, include_tables=True) or ""
     metadata = trafilatura.extract_metadata(html)
     title = metadata.title if metadata and metadata.title else url

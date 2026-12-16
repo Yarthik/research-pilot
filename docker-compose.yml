@@ -12,7 +12,7 @@ services:
       PORT: "8000"
       AUTO_INGEST_SAMPLES: "true"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"  # this machine only; the UI reaches it over the compose network as api:8000
     volumes:
       - storage:/app/storage
     restart: unless-stopped
