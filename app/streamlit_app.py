@@ -28,15 +28,20 @@ from backend import get_backend  # noqa: E402
 from render import (  # noqa: E402
     GITHUB_URL,
     NOT_ENGLISH,
+    PRIVATE_FILES_NOTE,
+    SHARED_LIBRARY_NOTE,
     answer_html,
+    declined_hint,
     describe_step,
     how_it_works,
     indexing_activity,
     kept_note,
+    library_line,
     model_label,
     next_activity,
     plural,
     rate_limit_notice,
+    renumber_citations,
     short_name,
     short_title,
     steps_summary,
@@ -124,12 +129,14 @@ def render_result(result: dict, prefix: str) -> None:
     """
     if result.get("trace"):
         ui.steps_status(result["trace"], steps_summary(result), prefix)
-    if result.get("insufficient"):
-        covered = "don't fully answer" if result.get("citations") else "don't cover"
-        st.info(f"The documents {covered} this question.", icon=":material/info:")
     citations = [dict(c, title=display_title(c.get("title", ""))) for c in result.get("citations", [])]
-    st.markdown(answer_html(result["answer"], citations, prefix), unsafe_allow_html=True)
-    ui.source_grid(citations, result["answer"], prefix)
+    # Display only: sources numbered 1..n in the order the answer cites them; the stored result keeps its own.
+    answer, citations = renumber_citations(result["answer"], citations)
+    st.markdown(answer_html(answer, citations, prefix), unsafe_allow_html=True)
+    if result.get("insufficient"):  # the answer says what's missing; this says what to try next
+        hint = declined_hint(bool(citations), uploads=session_uploads, can_edit=can_edit, noun=library_noun)
+        st.info(hint, icon=":material/lightbulb:")
+    ui.source_grid(citations, answer, prefix)
 
 
 def how_it_works_text(mode: str) -> str:
@@ -349,6 +356,9 @@ if session_uploads:
     my_docs = backend().session_documents(owner)
 messages = st.session_state.messages
 landing = not messages
+# "papers" while the library is the sample papers (the public demo), else the neutral "documents".
+sample_urls = set(read_sources_file(str(SAMPLE_FILE))) if SAMPLE_FILE.exists() else set()
+library_noun = "papers" if sources and all(s["source"] in sample_urls for s in sources) else "documents"
 
 # --------------------------------------------------------------------------- sidebar
 with st.sidebar:
@@ -375,12 +385,12 @@ with st.sidebar:
     if can_edit:
         manage_library(sources)
     elif sources:
-        st.caption("Shared with every visitor · read-only")
+        st.caption(SHARED_LIBRARY_NOTE)
 
     if my_docs:
         ui.section_label("Your documents")
         ui.doc_list([doc_entry(d["title"]) for d in my_docs], key="rp-mydocs")
-        st.caption(":material/lock: Private to this tab · removed after an hour idle")
+        st.caption(f":material/lock: {PRIVATE_FILES_NOTE}")
 
     st.caption(
         f"Built by Kartik Kaushik · [GitHub]({GITHUB_URL})  \n{model_label(info['llm_provider'], info['llm_model'])}"
@@ -434,6 +444,7 @@ if landing:
             st.markdown(ICON)
             st.title("ResearchPilot", anchor=False)
             st.markdown(SUBTITLE)
+            ui.library_line(library_line([display_title(s["title"], 200) for s in sources], noun=library_noun))
         # The same order as the pinned composer: attached-file chips and their notices, composer, meta line.
         removed = ui.file_chips(my_docs) if my_docs else None
         ui.composer_notices()

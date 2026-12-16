@@ -418,14 +418,165 @@ def test_a_file_that_isnt_english_gets_a_notice():
 def test_file_chips_and_notices_say_how_much_of_a_long_file_was_indexed():
     from render import file_chip_label, kept_note
 
+    # The chip is Markdown: the name (italics, shortened by the stylesheet if need be) and the amount (kept whole).
     pages = {"title": "Annual report: 2025", "kept": {"unit": "pages", "kept": 50, "total": 160}}
-    assert file_chip_label(pages) == "Annual report · 50 of 160 pages"
+    assert file_chip_label(pages) == "*Annual report* :gray[· 50 of 160 pages]"
     assert kept_note(pages) == "Indexed the first 50 of 160 pages of Annual report."
     chars = {"title": "notes", "kept": {"unit": "characters", "kept": 400_000, "total": 612_345}}
-    assert file_chip_label(chars) == "notes · first 400k characters"
+    assert file_chip_label(chars) == "*notes* :gray[· first 400k characters]"
     assert kept_note(chars) == "Indexed the first 400,000 of 612,345 characters of notes."
     whole = {"title": "A very long file name that goes on and on.pdf", "kept": None}
     assert file_chip_label(whole) == "A very long file name that…" and kept_note(whole) is None
+    # A name already ending in "…" gets no full stop after it.
+    long = {"title": "Urban Beekeeping Field Notes 2026", "kept": {"unit": "pages", "kept": 50, "total": 60}}
+    assert kept_note(long) == "Indexed the first 50 of 60 pages of Urban Beekeeping Field Notes…"
+    assert file_chip_label(long) == "*Urban Beekeeping Field Notes…* :gray[· 50 of 60 pages]"
+    # Markdown in a file name stays literal.
+    odd = {"title": "draft_v2 *final*", "kept": {"unit": "pages", "kept": 50, "total": 99}}
+    assert file_chip_label(odd) == r"*draft\_v2 \*final\** :gray[· 50 of 99 pages]"
+
+
+def test_sidebar_notes_wrap_only_between_their_parts():
+    from render import NB_HYPHEN, NBSP, PRIVATE_FILES_NOTE, SHARED_LIBRARY_NOTE, keep_together
+
+    shared = f"Shared{NBSP}with{NBSP}every{NBSP}visitor{NBSP}· read{NB_HYPHEN}only"
+    private = f"Private{NBSP}to{NBSP}this{NBSP}tab{NBSP}· removed{NBSP}after{NBSP}an{NBSP}hour{NBSP}idle"
+    assert (shared, private) == (SHARED_LIBRARY_NOTE, PRIVATE_FILES_NOTE)
+    for note in (SHARED_LIBRARY_NOTE, PRIVATE_FILES_NOTE):
+        assert note.count(" ") == 1 and "-" not in note  # the one break opportunity is after the "·"
+    assert keep_together("one part") == f"one{NBSP}part"
+
+
+def test_library_line_names_the_papers_and_stays_short():
+    from render import library_line
+
+    titles = [
+        "Attention Is All You Need",
+        "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+        "LoRA: Low-Rank Adaptation of Large Language Models",
+        "ReAct: Synergizing Reasoning and Acting in Language Models",
+        "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+    ]
+    # The sample papers: all five named in two lines on a phone; the longest short names lose a word.
+    assert library_line(titles) == (
+        "In the library: Attention Is All You Need, Chain-of-Thought…, LoRA, ReAct and Retrieval-Augmented…"
+    )
+    assert library_line(titles[2:4]) == "In the library: LoRA and ReAct"
+    assert library_line(titles, limit=200) == (
+        "In the library: Attention Is All You Need, Chain-of-Thought Prompting…, LoRA, ReAct and "
+        "Retrieval-Augmented Generation…"
+    )  # room enough: the short names as the sidebar shows them
+    # Too many to name: the first few, whole, and a count; names aren't cut to stubs like "Quarterly…".
+    many = library_line([f"Quarterly report number {i}" for i in range(12)], noun="documents")
+    assert many == "In the library: Quarterly report number 0, Quarterly report number 1 and 10 more documents"
+    assert library_line([*titles[2:4], "A third paper"], limit=44) == "In the library: LoRA, ReAct and 1 more paper"
+    assert library_line([]) is None and library_line(["  "]) is None
+    assert library_line(["x" * 300]).startswith("In the library: ")  # one name always shows, however long
+
+
+def test_declined_hint_is_a_next_step_that_fits_the_deployment():
+    from render import declined_hint
+
+    assert declined_hint(False, uploads=True, can_edit=False) == (
+        "Try a question about the papers in the library, or attach your own file."
+    )
+    assert declined_hint(False, uploads=False, can_edit=False) == "Try a question about the papers in the library."
+    assert declined_hint(False, uploads=False, can_edit=True, noun="documents") == (
+        "Try a question about the documents in the library, or add your own in the sidebar."
+    )
+    partial = declined_hint(True, uploads=True, can_edit=False)
+    assert partial.startswith("The documents answer only part of this question.") and "attach a file" in partial
+    assert declined_hint(True, uploads=False, can_edit=False) == "The documents answer only part of this question."
+
+
+def test_a_passage_that_starts_mid_sentence_begins_with_an_ellipsis():
+    from render import mark_mid_sentence
+
+    text = "models with a differentiable access mechanism. We explore a recipe."
+    assert mark_mid_sentence(text) == "…" + text  # nothing is cut
+    assert mark_mid_sentence(", and then the rest.") == "…, and then the rest."
+    assert mark_mid_sentence("  often introduce latency.") == "…often introduce latency."
+    for whole in ("We explore a recipe.", "LoRA freezes the weights.", "2019 was the year.", "", "# Heading"):
+        assert mark_mid_sentence(whole) == whole
+
+
+# --------------------------------------------------------------------------- display renumbering (H1)
+def _cites(*numbers: int) -> list[dict]:
+    return [{"n": n, "title": f"T{n}", "text": f"passage {n}"} for n in numbers]
+
+
+def _shown(citations: list[dict]) -> list[tuple[int, int]]:
+    return [(c["n"], c["display_n"]) for c in citations]
+
+
+def test_renumbering_follows_first_appearance():
+    from render import renumber_citations
+
+    text, cites = renumber_citations("Low rank [4]. RAG retrieves [1]. Baselines fail [2].", _cites(1, 2, 4))
+    assert text == "Low rank [1]. RAG retrieves [2]. Baselines fail [3]."
+    assert _shown(cites) == [(4, 1), (1, 2), (2, 3)]  # sorted by display number; n is kept
+
+
+def test_renumbering_repeats_lists_and_ranges():
+    from render import renumber_citations
+
+    text, cites = renumber_citations("A [3]. B [1, 3]. C [3]. D [1][2].", _cites(1, 2, 3))
+    assert text == "A [1]. B [1, 2]. C [1]. D [2][3]."
+    assert _shown(cites) == [(3, 1), (1, 2), (2, 3)]
+    text, _ = renumber_citations("A [5]. B [2-4]. C [1–3].", _cites(1, 2, 3, 4, 5))
+    assert text == "A [1]. B [2-4]. C [2, 3, 5]."  # 2-4 stays 2-4; 1-3 -> 5, 2, 3, written in order
+    text, _ = renumber_citations("A [6]. B [1-5].", _cites(1, 2, 3, 4, 5, 6))
+    assert text == "A [1]. B [2-6]."  # a run of three or more is a range
+    text, _ = renumber_citations("A [2]. B [1-2].", _cites(1, 2))
+    assert text == "A [1]. B [1, 2]."  # a run of two is a list
+
+
+def test_renumbering_leaves_code_and_maths_alone():
+    from render import renumber_citations
+
+    answer = (
+        "See [2]. Code `x[1]` and\n```\ny = a[1]\n```\nmaths $W_{[1]}$, \\(v[1]\\), \\[M[1]\\], $$B[1]$$. "
+        "Costs \\$5 and [1]."
+    )
+    text, cites = renumber_citations(answer, _cites(1, 2))
+    assert text == answer.replace("See [2]", "See [1]").replace("and [1].", "and [2].")
+    assert _shown(cites) == [(2, 1), (1, 2)]
+
+
+def test_renumbering_keeps_an_answer_that_is_already_in_order():
+    from render import renumber_citations
+
+    answer = "First [1]. Then [1,2] and [2 - 3]. Also [1]."
+    text, cites = renumber_citations(answer, _cites(1, 2, 3))
+    assert text == answer  # the model's own spacing and ranges are kept
+    assert _shown(cites) == [(1, 1), (2, 2), (3, 3)]
+
+
+def test_renumbering_puts_sources_only_in_cited_sources_last():
+    from render import renumber_citations
+
+    text, cites = renumber_citations("Only one marker [3].", _cites(1, 3, 5))
+    assert text == "Only one marker [1]."
+    assert _shown(cites) == [(3, 1), (1, 2), (5, 3)]  # never marked inline: after, in their own order
+    text, cites = renumber_citations("No markers at all.", _cites(2, 4))
+    assert text == "No markers at all." and _shown(cites) == [(2, 1), (4, 2)]
+
+
+def test_renumbering_leaves_numbers_that_are_not_sources_and_links():
+    from render import renumber_citations
+
+    text, _ = renumber_citations("A [2]. B [2, 9]. See [1](https://x.org) and [1].", _cites(1, 2))
+    assert text == "A [1]. B [1, 9]. See [1](https://x.org) and [2]."  # [9] isn't a source; a link isn't a marker
+    assert renumber_citations("Absurd [1-9999] and [2].", _cites(2))[0] == "Absurd [1-9999] and [1]."
+
+
+def test_renumbered_answer_chips_and_cards_use_the_display_numbers():
+    from render import answer_html, renumber_citations, source_button_label
+
+    text, cites = renumber_citations("Low rank [4]. RAG [1].", _cites(1, 4))
+    out = answer_html(text, cites, "m1")
+    assert out.index('href="#m1-1" title="Source 1: T4"') < out.index('href="#m1-2" title="Source 2: T1"')
+    assert source_button_label(cites[0], "snippet").startswith(":gray[1] **T4**")
 
 
 def test_how_it_works_mentions_follow_ups_and_stopping_early():

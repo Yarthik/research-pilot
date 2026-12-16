@@ -126,6 +126,16 @@ def model_label(provider: str, model: str) -> str:
 
 
 NBSP = "\u00a0"
+NB_HYPHEN = "\u2011"  # a hyphen that never ends a line ("read-only" stays whole)
+
+
+def keep_together(*parts: str) -> str:
+    """Parts joined by " \u00b7 ", each part unbreakable, so a narrow line wraps only after a "\u00b7"."""
+    return f"{NBSP}\u00b7 ".join(part.replace(" ", NBSP).replace("-", NB_HYPHEN) for part in parts)
+
+
+SHARED_LIBRARY_NOTE = keep_together("Shared with every visitor", "read-only")
+PRIVATE_FILES_NOTE = keep_together("Private to this tab", "removed after an hour idle")
 
 
 def _secs(seconds) -> str:
@@ -223,18 +233,83 @@ def kept_note(doc: dict) -> str | None:
     kept = doc.get("kept")
     if not kept:
         return None
-    return f"Indexed the first {kept['kept']:,} of {kept['total']:,} {kept['unit']} of {short_name(doc['title'])}."
+    name = short_name(doc["title"])
+    end = "" if name.endswith("…") else "."  # "…." reads as a typo
+    return f"Indexed the first {kept['kept']:,} of {kept['total']:,} {kept['unit']} of {name}{end}"
 
 
 def file_chip_label(doc: dict) -> str:
-    """An attached file's chip: its short name, and how much was indexed if it was cut."""
+    """An attached file's chip (Markdown): its short name, and how much was indexed if it was cut.
+
+    The name is in italics and the amount in a grey span, so the stylesheet can shorten only the name on
+    a narrow screen and keep "50 of 160 pages" whole (the italics are styled upright).
+    """
     kept = doc.get("kept")
-    name = short_name(doc["title"])
+    name = escape_markdown(short_name(doc["title"]))
     if not kept:
         return name
     if kept["unit"] == "pages":
-        return f"{name} · {kept['kept']} of {kept['total']} pages"
-    return f"{name} · first {kept['kept'] // 1000}k characters"
+        amount = f"{kept['kept']} of {kept['total']} pages"
+    else:
+        amount = f"first {kept['kept'] // 1000}k characters"
+    return f"*{name}* :gray[· {amount}]"
+
+
+LIBRARY_LINE_CHARS = 100  # two lines of 13 px Inter in a 375 px wide phone's column (measured: 101 chars fit)
+
+
+def _drop_last_word(name: str) -> str | None:
+    """ "Retrieval-Augmented Generation…" -> "Retrieval-Augmented…"; None for a single word."""
+    words = name.rstrip("…").split()
+    return " ".join(words[:-1]).rstrip(" ,;:-–—") + "…" if len(words) > 1 else None
+
+
+def library_line(titles: list[str], noun: str = "papers", limit: int = LIBRARY_LINE_CHARS) -> str | None:
+    """The landing page's line naming the library: "In the library: A, B, C and D" (short names).
+
+    To stay within `limit` characters (one or two lines on a phone), the longest names lose words
+    first ("Chain-of-Thought…"); if that isn't enough, the last names are counted instead ("and 3
+    more papers"). None for an empty library.
+    """
+    names = [short_name(t) for t in titles if (t or "").strip()]
+    if not names:
+        return None
+
+    def line(shown: list[str], rest: int) -> str:
+        items = shown + ([f"{rest} more {noun if rest > 1 else noun.removesuffix('s')}"] if rest else [])
+        listed = items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+        return f"In the library: {listed}"
+
+    shortened = list(names)
+    while len(line(shortened, 0)) > limit:
+        # Only down to a recognisable stub ("Chain-of-Thought…", not "Quarterly…").
+        cuttable = [i for i, name in enumerate(shortened) if len(_drop_last_word(name) or "") >= 12]
+        if not cuttable:
+            break
+        longest = max(cuttable, key=lambda i: len(shortened[i]))
+        shortened[longest] = _drop_last_word(shortened[longest])
+    if len(line(shortened, 0)) <= limit:
+        return line(shortened, 0)
+    for count in range(len(names), 0, -1):  # too many to name: the first few, as they are, and a count
+        text = line(names[:count], len(names) - count)
+        if len(text) <= limit or count == 1:
+            return text
+    return None  # unreachable
+
+
+def declined_hint(partial: bool, uploads: bool, can_edit: bool, noun: str = "papers") -> str:
+    """A next step under an answer the documents don't (fully) cover; the answer itself says why.
+
+    `uploads`: visitors can attach their own files; `can_edit`: the shared library is editable (sidebar).
+    """
+    if partial:
+        if uploads:
+            return "The documents answer only part of this question. To cover the rest, attach a file about it."
+        if can_edit:
+            return "The documents answer only part of this question. To cover the rest, add a document in the sidebar."
+        return "The documents answer only part of this question."
+    tail = ", or attach your own file." if uploads else ", or add your own in the sidebar." if can_edit else "."
+    return f"Try a question about the {noun} in the library{tail}"
 
 
 def indexing_activity(doc: dict, number: int = 1, count: int = 1) -> str:
@@ -333,6 +408,105 @@ _MATH_SPAN = re.compile(r"(\$\$.+?\$\$|(?<!\\)\$(?:\\.|[^$\\\n])+\$)", re.DOTALL
 _TAG_START = re.compile(r"<(?=[A-Za-z/!?])")
 
 
+def shown_number(citation: dict) -> int:
+    """The number a source is shown with: its display number if the answer was renumbered, else its own."""
+    return citation.get("display_n", citation["n"])
+
+
+def _protected_spans(text: str) -> list[tuple[str, bool]]:
+    """Split an answer into (segment, protected) pieces; code and maths (all four delimiters) are protected."""
+    out: list[tuple[str, bool]] = []
+    for n, part in enumerate(_CODE.split(text or "")):
+        if n % 2:
+            out.append((part, True))
+            continue
+        i = start = 0
+        while i < len(part):
+            end = None
+            if part.startswith(("\\(", "\\["), i):
+                close = part.find("\\)" if part[i + 1] == "(" else "\\]", i + 2)
+                end = close + 2 if close != -1 else None
+            elif part[i] == "\\":  # an escape such as \$
+                i += 2
+                continue
+            elif part.startswith("$$", i):
+                close = part.find("$$", i + 2)
+                end = close + 2 if close != -1 else None
+            elif part[i] == "$":
+                close = _inline_math_end(part, i)
+                end = close + 1 if close is not None else None
+            if end is None:
+                i += 2 if part.startswith("$$", i) else 1
+                continue
+            out += [(part[start:i], False), (part[i:end], True)]
+            i = start = end
+        out.append((part[start:], False))
+    return out
+
+
+_MAX_RANGE = 50  # as the agent's parser: a range like [1-9999] isn't read as citations
+
+
+def _group_numbers(group: str) -> list[int] | None:
+    """The numbers in a marker's inside ("4, 1-2" -> [4, 1, 2]); None for an absurd range."""
+    numbers = []
+    for piece in re.split(r"\s*,\s*", group.strip()):
+        bounds = [int(x) for x in re.findall(r"\d+", piece)]
+        if len(bounds) == 2:
+            if not 0 <= bounds[1] - bounds[0] <= _MAX_RANGE:
+                return None
+            numbers.extend(range(bounds[0], bounds[1] + 1))
+        else:
+            numbers.extend(bounds)
+    return numbers
+
+
+def _format_numbers(numbers: list[int]) -> str:
+    """Sorted numbers as a marker's inside: runs of three or more become ranges ([1, 2], [1-3, 5])."""
+    parts, run = [], []
+    for number in [*numbers, None]:
+        if run and number == run[-1] + 1:
+            run.append(number)
+            continue
+        if run:
+            parts += [f"{run[0]}-{run[-1]}"] if len(run) >= 3 else [str(x) for x in run]
+        run = [number] if number is not None else []
+    return ", ".join(parts)
+
+
+def renumber_citations(answer: str, citations: list[dict]) -> tuple[str, list[dict]]:
+    """Number the cited sources 1..n in order of first appearance in the answer, for display only.
+
+    The agent numbers sources by retrieval order, so an answer can read "[4] ... [1] ... [2]". This
+    returns the answer with its markers rewritten (single, lists, ranges; code and maths left alone)
+    and copies of the citations with a `display_n`, sorted by it; `n` is kept. A source the answer
+    lists but never marks inline comes after the marked ones, in its own order. A marker whose
+    numbers are already right is left exactly as written; numbers that aren't sources stay as they are.
+    """
+    known = {c["n"] for c in citations}
+    segments = _protected_spans(answer)
+    order = []
+    for segment, protected in segments:
+        if not protected:
+            for match in _CITE_GROUP.finditer(segment):
+                order += [n for n in _group_numbers(match.group(1)) or [] if n in known]
+    order = list(dict.fromkeys(order))
+    order += sorted(known - set(order))
+    mapping = {old: new for new, old in enumerate(order, start=1)}
+
+    def rewrite(match: re.Match) -> str:
+        numbers = _group_numbers(match.group(1))
+        if not numbers or not any(n in mapping for n in numbers):
+            return match.group(0)
+        if all(mapping.get(n, n) == n for n in numbers):
+            return match.group(0)  # already right: keep the model's own spacing and ranges
+        return f"[{_format_numbers(sorted(set(mapping.get(n, n) for n in numbers)))}]"
+
+    text = "".join(segment if protected else _CITE_GROUP.sub(rewrite, segment) for segment, protected in segments)
+    shown = [dict(c, display_n=mapping[c["n"]]) for c in citations]
+    return text, sorted(shown, key=shown_number)
+
+
 def source_anchor(prefix: str, number: int) -> str:
     """The HTML id of a source card, the target of its citation chips."""
     return f"{prefix}-{number}"
@@ -380,8 +554,8 @@ def answer_html(answer: str, citations: list[dict], prefix: str) -> str:
     Maths and code are left alone. Anything in the model's text that could open an HTML tag is
     escaped, so only the chips added here are HTML (an answer can quote an uploaded file).
     """
-    valid = {c["n"] for c in citations}
-    titles = {c["n"]: c.get("title", "") for c in citations}
+    valid = {shown_number(c) for c in citations}
+    titles = {shown_number(c): c.get("title", "") for c in citations}
     out = []
     for n, part in enumerate(_CODE.split(streamlit_markdown(answer))):
         if n % 2:  # a code span or block: shown verbatim
@@ -452,6 +626,16 @@ def best_snippet(passage: str, context: str, limit: int = SNIPPET_CHARS) -> str:
     if start + limit < len(text):  # cut on a word boundary
         window = window.rsplit(" ", 1)[0].rstrip(" ,;:.-–—") + "…"
     return ("…" if start > 0 else "") + window
+
+
+_MID_SENTENCE_START = re.compile(r"[a-z,;:)\]}.]")
+
+
+def mark_mid_sentence(passage: str) -> str:
+    """Begin a passage with "…" when it starts mid-sentence (a lower-case word or trailing punctuation),
+    as chunks cut from running text often do. Nothing is removed."""
+    text = (passage or "").lstrip()
+    return f"…{text}" if _MID_SENTENCE_START.match(text) else text
 
 
 def pdf_page_url(source: str, page: int | None) -> str | None:
@@ -534,7 +718,7 @@ def source_button_label(citation: dict, snippet: str) -> str:
     """
     page = f" :gray[p. {citation['page']}]" if citation.get("page") else ""
     return (
-        f":gray[{citation['n']}] **{escape_markdown(citation.get('title', ''))}**{page}  \n"
+        f":gray[{shown_number(citation)}] **{escape_markdown(citation.get('title', ''))}**{page}  \n"
         f":gray[{escape_markdown(snippet)}]"
     )
 

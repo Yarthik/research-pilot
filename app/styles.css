@@ -129,6 +129,10 @@ header[data-testid="stHeader"] { height: 2.5rem; }
 }
 .st-key-rp-hero p { margin: 0 auto; max-width: 30rem; }
 .st-key-rp-hero [data-testid="stMarkdown"]:last-child p { color: var(--rp-muted); font-size: var(--rp-fs-body); line-height: 1.55; }
+/* The library's papers, under the subtitle: smaller, and as wide as the group, so it is one line on a desktop. */
+.st-key-rp-hero [data-testid="stMarkdown"] p.rp-library-line {
+  max-width: none; margin-top: var(--rp-s2); font-size: var(--rp-fs-small); line-height: 1.5;
+}
 
 /* Suggestions: compact rows, a small label above the question, hairlines between. */
 .st-key-rp-suggest { gap: 0 !important; margin-top: var(--rp-s2); }
@@ -181,6 +185,8 @@ header[data-testid="stHeader"] { height: 2.5rem; }
 @media (hover: hover) { .st-key-rp-meta button:hover { text-decoration: underline; } }
 .st-key-rp-meta [data-testid="stElementContainer"] { width: auto !important; flex: 0 0 auto; }
 .st-key-rp-meta [data-testid="stElementContainer"]:has([data-testid="stCaptionContainer"]) { margin-left: auto; }
+/* Pinned under the composer, the count gets a little room above the screen's bottom edge (and a phone's home bar). */
+[data-testid="stBottom"] .st-key-rp-meta { padding-bottom: calc(var(--rp-s2) + env(safe-area-inset-bottom, 0px)); }
 /* Attached files: small removable chips. */
 .st-key-rp-files { gap: var(--rp-s2) !important; flex-wrap: wrap; }
 .st-key-rp-files button {
@@ -191,6 +197,15 @@ header[data-testid="stHeader"] { height: 2.5rem; }
 .st-key-rp-files button [data-testid="stIconMaterial"] { font-size: 14px; color: var(--rp-muted); }
 .st-key-rp-files button:hover { border-color: var(--rp-border-strong); color: inherit; }
 @media (hover: hover) { .st-key-rp-files button:hover { border-color: var(--rp-accent); } }
+/* A shortened file's chip (render.file_chip_label: the name in italics, the amount in a grey span): on a narrow
+   screen only the name gets an ellipsis; "50 of 160 pages" stays whole. */
+.st-key-rp-files button { max-width: 100%; }
+.st-key-rp-files button > div, .st-key-rp-files button [data-testid="stMarkdownContainer"] { min-width: 0; }
+.st-key-rp-files button p:has(> em) { display: flex; gap: 0.3em; min-width: 0; }
+.st-key-rp-files button p > em {
+  font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.st-key-rp-files button p > .stMarkdownColoredText { flex: none; white-space: nowrap; color: var(--rp-muted) !important; }
 
 /* =========================================================================== messages
    No avatars; the user's message is a right-aligned bubble, the answer sits at the text edge. */

@@ -118,6 +118,8 @@ def test_rate_limit_shows_a_friendly_message_not_the_raw_error(
     assert not at.chat_input[0].disabled
 
 
+SHARED_NOTE = "Shared with every visitor · read‑only"  # wraps only after the "·"
+PRIVATE_NOTE = "Private to this tab · removed after an hour idle"
 HEADING = "ResearchPilot"
 SUBTITLE = (
     "Ask a question. The agent searches, checks its evidence, searches again if needed, and answers with citations."
@@ -188,8 +190,11 @@ def test_demo_mode_suggests_the_papers_topics_and_shows_clean_linked_titles(retr
     assert f'href="{lora}" title="{title}"' in links  # the full, title-cased title on hover
     assert '<span class="rp-doc-t">LoRA</span>' in links  # a short name in the list
     assert "LORA: LOW-RANK" not in links
-    assert any("read-only" in c.value for c in at.sidebar.caption)
+    assert SHARED_NOTE in [c.value for c in at.sidebar.caption]
     assert not at.sidebar.expander  # nothing to manage in a read-only demo
+    # The landing page names the library's papers under the subtitle ("papers": it is the sample corpus).
+    (line,) = [m.value for m in at.markdown if 'class="rp-library-line"' in m.value]
+    assert "In the library: " in line and "LoRA" in line and "LORA" not in line
 
 
 def test_read_only_mode_with_other_documents_has_a_generic_placeholder(loaded_retriever, monkeypatch):
@@ -239,8 +244,8 @@ def test_private_uploads_are_listed_only_in_their_session_and_can_be_removed(loa
     alice = _session_app(monkeypatch, "alice").run()
     assert not alice.exception
     text = _sidebar_text(alice)
-    assert "Your documents" in text and '<span class="rp-doc-t">zebras</span>' in text and "Private to this tab" in text
-    assert "Shared with every visitor · read-only" in text
+    assert "Your documents" in text and '<span class="rp-doc-t">zebras</span>' in text
+    assert f":material/lock: {PRIVATE_NOTE}" in text and SHARED_NOTE in text
     assert alice.chat_input[0].proto.accept_file == 2  # attach files in the composer (multiple)
     assert list(alice.chat_input[0].proto.file_type) == [".pdf", ".txt", ".md"]
     assert alice.button(key="rm-zebras.txt").label == "zebras"  # a removable chip by the composer
@@ -297,7 +302,7 @@ def test_a_boolean_secret_makes_the_page_read_only(loaded_retriever, monkeypatch
     at.secrets["DEMO_MAX_QUESTIONS"] = "3"
     at.run()
     assert not at.exception
-    assert any("read-only" in c.value for c in at.sidebar.caption)
+    assert SHARED_NOTE in [c.value for c in at.sidebar.caption]
     assert not at.get("file_uploader") and not at.sidebar.expander
     assert at.chat_input[0].proto.accept_file == 0
     assert any(c.value == "3 questions left" for c in at.caption)
@@ -318,7 +323,53 @@ def test_source_cards_are_in_citation_order(loaded_retriever, fake_llm, monkeypa
     at.chat_input[0].set_value("How does LoRA work?").run()
     assert not at.exception
     cards = [b.key for b in at.button if b.key and b.key.startswith("src-")]
-    assert cards == ["src-m1-1", "src-m1-2"]  # cited [2] first, shown in number order
+    assert cards == ["src-m1-1", "src-m1-2"]  # shown in number order
+    # Display only: the answer cites [2] first, so that source is shown as 1 (chip, anchor and card).
+    stored = at.session_state["messages"][1]["result"]
+    assert stored["answer"].startswith("LoRA has few trainable parameters [2].")  # the result itself is unchanged
+    first_cited = next(c for c in stored["citations"] if c["n"] == 2)
+    answer = next(m.value for m in at.markdown if "few trainable parameters" in m.value)
+    assert answer.index('href="#m1-1"') < answer.index('href="#m1-2"')
+    words = " ".join(first_cited["text"].split()[:3])
+    assert words in at.button(key="src-m1-1").label and at.button(key="src-m1-1").label.startswith(":gray[1]")
+
+
+def _declined(fake_llm) -> None:
+    fake_llm.responses = {
+        "ResearchPlan": [PLAN],
+        "ContextGrade": [{"verdict": "sufficient"}],
+        "Answer": [
+            {
+                "answer": "The documents don't say what learning rate GPT-4 used; they are about LoRA and attention.",
+                "cited_sources": [],
+                "insufficient_information": True,
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    "env, hint",
+    [
+        ({}, "Try a question about the documents in the library, or add your own in the sidebar."),
+        ({"ALLOW_INGEST": "false"}, "Try a question about the documents in the library."),
+        (
+            {"ALLOW_INGEST": "false", "ALLOW_SESSION_UPLOADS": "true"},
+            "Try a question about the documents in the library, or attach your own file.",
+        ),
+    ],
+)
+def test_a_declined_question_keeps_the_models_reason_and_suggests_a_next_step(
+    loaded_retriever, fake_llm, monkeypatch, env, hint
+):
+    _declined(fake_llm)
+    at = _app(monkeypatch, **env).run()
+    at.chat_input[0].set_value("What learning rate was used to train GPT-4?").run()
+    assert not at.exception
+    assert any("they are about LoRA and attention" in m.value for m in at.markdown)  # the model's own sentence
+    assert [i.value for i in at.info] == [hint]  # a next step, not "The documents don't cover this question."
+    at.run()
+    assert [i.value for i in at.info] == [hint]  # the same when the history is replayed
 
 
 def test_an_unexpected_failure_shows_a_friendly_message_and_is_not_counted(loaded_retriever, monkeypatch):
@@ -397,7 +448,7 @@ def test_a_long_pdf_is_indexed_in_part_and_the_question_still_answered(loaded_re
     assert not at.exception
     assert at.session_state["questions_asked"] == 1  # sent and counted
     chip = at.button(key="rm-long.pdf")  # the PDF's title is its first line
-    assert chip.label == "Zebras migrate page 1 · 50 of 80 pages"  # the chip says what was indexed
+    assert chip.label == "*Zebras migrate page 1* :gray[· 50 of 80 pages]"  # the chip says what was indexed
     assert "Indexed the first 50 of 80 pages of Zebras migrate page 1." in chip.help
     assert any("rank decomposition" in m.value for m in at.markdown)
     # the notice beside the chips is still there after the answer, until the next question
