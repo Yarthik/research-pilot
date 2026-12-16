@@ -27,7 +27,9 @@ class LLMRateLimitError(RuntimeError):
 
     The message is generic on purpose: the provider's own text (which can include organisation ids and
     usage figures) is kept in `detail` for logs and never shown to users. `daily` is True when a
-    per-day quota is used up, so waiting a minute won't help.
+    per-day quota is used up, so waiting a minute won't help. `too_large` is True when one request is
+    bigger than the per-minute token limit (Groq's "Request too large"), so waiting won't help either:
+    the request itself has to be smaller.
     """
 
     def __init__(
@@ -35,10 +37,11 @@ class LLMRateLimitError(RuntimeError):
         message: str = "The language model's rate limit or quota was reached.",
         *,
         daily: bool = False,
+        too_large: bool = False,
         detail: str = "",
     ):
         super().__init__(message)
-        self.daily, self.detail = daily, detail
+        self.daily, self.too_large, self.detail = daily, too_large, detail
 
 
 # Errors the agent must not paper over with a degraded answer: retrying or guessing won't help.
@@ -101,16 +104,27 @@ def is_rate_limit_error(exc: Exception) -> bool:
         return True
     if type(exc).__name__ in RATE_LIMIT_NAMES or getattr(exc, "status_code", None) == 429:
         return True
+    if is_request_too_large(exc):
+        return True
     text = str(exc).lower()
     return "rate_limit_exceeded" in text or "resource_exhausted" in text or "error code: 429" in text
+
+
+def is_request_too_large(exc: Exception) -> bool:
+    """True when one request exceeds the provider's size limit: Groq answers HTTP 413 "Request too large for
+    model ... on tokens per minute (TPM)" (code rate_limit_exceeded), which retrying can't fix."""
+    return getattr(exc, "status_code", None) == 413 or "request too large" in str(exc).lower()
 
 
 def _rate_limit_error(exc: Exception) -> LLMRateLimitError:
     text = str(exc)
     lower = text.lower()
+    detail = f"{type(exc).__name__}: {text[:500]}"
+    if is_request_too_large(exc):
+        return LLMRateLimitError(too_large=True, detail=detail)
     per_minute = any(marker in lower for marker in _PER_MINUTE_MARKERS)
     daily = not per_minute and any(marker in lower for marker in _DAILY_MARKERS)
-    return LLMRateLimitError(daily=daily, detail=f"{type(exc).__name__}: {text[:500]}")
+    return LLMRateLimitError(daily=daily, detail=detail)
 
 
 class _Guarded:
@@ -128,7 +142,12 @@ class _Guarded:
                 raise LLMConfigError(f"LLM request failed ({type(exc).__name__}): {str(exc)[:300]}") from exc
             if is_rate_limit_error(exc) and not isinstance(exc, LLMRateLimitError):
                 limited = _rate_limit_error(exc)
-                log.warning("LLM rate limit reached (daily=%s): %s", limited.daily, limited.detail)
+                log.warning(
+                    "LLM rate limit reached (daily=%s, too_large=%s): %s",
+                    limited.daily,
+                    limited.too_large,
+                    limited.detail,
+                )
                 raise limited from exc
             raise
 

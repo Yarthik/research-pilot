@@ -50,8 +50,11 @@ class Settings(BaseModel):
     api_key: str | None = None  # if set, the API requires an X-API-Key header
     allow_ingest: bool = True  # turn off on a public demo to make the corpus read-only
     max_upload_mb: int = Field(20, ge=1)
-    cors_origins: str = "*"  # comma-separated list for the API
+    # Comma-separated origins the API accepts browser requests from ("*" for any): the UI's by default.
+    cors_origins: str = "http://localhost:8501,http://127.0.0.1:8501"
     demo_max_questions: int | None = Field(None, ge=1)  # UI questions per browser session; unset = unlimited
+    # UI questions per UTC day, shared by every session (kept in memory: a restart resets it); unset = unlimited
+    demo_daily_questions: int | None = Field(None, ge=1)
     # UI only: with ALLOW_INGEST=false, let each browser session add a few private, temporary files
     # (limits in retrieval/session.py). The shared corpus stays read-only and the API is unaffected.
     allow_session_uploads: bool = False

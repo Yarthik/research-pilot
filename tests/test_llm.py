@@ -172,13 +172,17 @@ OUTPUT_PER_MINUTE = (
 )
 
 
-@pytest.mark.parametrize("message, daily", [(DAILY, True), (PER_MINUTE, False), (OUTPUT_PER_MINUTE, False)])
-def test_rate_limits_become_a_friendly_error_without_the_providers_text(message, daily):
+@pytest.mark.parametrize(
+    "message, daily, too_large",
+    [(DAILY, True, False), (PER_MINUTE, False, False), (OUTPUT_PER_MINUTE, False, True)],
+)
+def test_rate_limits_become_a_friendly_error_without_the_providers_text(message, daily, too_large):
     fake = FakeLLM(responses={"_Plan": [_rate_limit_error(message)]})
     with pytest.raises(llm.LLMRateLimitError) as caught:
         llm.structured(_Plan, fake).invoke("p")
     error = caught.value
     assert error.daily is daily
+    assert error.too_large is too_large
     assert "org_secret" not in str(error) and "429" not in str(error)  # nothing from the provider leaks
     assert "org_secret" in error.detail  # ...but it is kept for the logs
 
@@ -204,3 +208,38 @@ def test_complete_also_raises_the_rate_limit_error():
 )
 def test_is_rate_limit_error(exc, expected):
     assert llm.is_rate_limit_error(exc) is expected
+
+
+REQUEST_TOO_LARGE = (
+    "{'error': {'message': 'Request too large for model `openai/gpt-oss-120b` in organization `org_secret` service "
+    "tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 9214, please reduce your message size and "
+    "try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', "
+    "'type': 'tokens', 'code': 'rate_limit_exceeded'}}"
+)
+
+
+def test_groqs_request_too_large_gets_its_own_flag_not_the_per_minute_one():
+    groq = pytest.importorskip("groq")
+    # Groq answers HTTP 413, which its SDK raises as a plain APIStatusError, not a RateLimitError.
+    error = groq.APIStatusError(f"Error code: 413 - {REQUEST_TOO_LARGE}", response=_groq_response(413), body=None)
+    assert llm.is_request_too_large(error) and llm.is_rate_limit_error(error)
+    fake = FakeLLM(responses={"_Plan": [error]})
+    with pytest.raises(llm.LLMRateLimitError) as caught:
+        llm.structured(_Plan, fake).invoke("p")
+    assert caught.value.too_large is True and caught.value.daily is False  # "per minute" and "billing" lose
+    assert "org_secret" not in str(caught.value) and "org_secret" in caught.value.detail
+
+
+@pytest.mark.parametrize(
+    "exc, expected",
+    [
+        (RuntimeError(f"Error code: 413 - {REQUEST_TOO_LARGE}"), True),
+        (RuntimeError(f"Error code: 429 - {PER_MINUTE}"), False),
+        (RuntimeError(f"Error code: 429 - {DAILY}"), False),
+        (ValueError("could not parse structured output"), False),
+    ],
+)
+def test_is_request_too_large(exc, expected):
+    assert llm.is_request_too_large(exc) is expected
+    if expected:
+        assert llm._rate_limit_error(exc).too_large and not llm._rate_limit_error(exc).daily

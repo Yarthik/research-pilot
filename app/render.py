@@ -381,8 +381,23 @@ def next_activity(event: dict) -> str | None:
     return None
 
 
-def rate_limit_notice(daily: bool) -> str:
-    """What visitors see when the LLM provider's rate limit or quota stops a question (never the raw error)."""
+DAILY_LIMIT_NOTICE = (
+    "Thanks for trying ResearchPilot! The demo has reached its daily question limit, shared by all visitors "
+    "to keep it free. It resets at 00:00 UTC (5:30 AM IST). To keep exploring now, run it yourself from the "
+    f"[GitHub repository]({GITHUB_URL})."
+)
+
+
+def rate_limit_notice(daily: bool, too_large: bool = False) -> str:
+    """What visitors see when the LLM provider's rate limit or quota stops a question (never the raw error).
+
+    `too_large`: one request was bigger than the free tier's per-minute token limit, so waiting won't help.
+    """
+    if too_large:
+        return (
+            "This question needed more text than the demo's model accepts in one request (a free-tier limit). "
+            "Please try a shorter or more specific question, or start a new chat."
+        )
     if daily:
         return (
             "The demo has reached today's free-tier limit. Please try again later, "
@@ -543,10 +558,12 @@ def answer_html(answer: str, citations: list[dict], prefix: str) -> str:
     """The answer as Markdown with citation chips, safe to render with unsafe_allow_html=True.
 
     Maths and code are left alone. Anything in the model's text that could open an HTML tag is
-    escaped, so only the chips added here are HTML (an answer can quote an uploaded file).
+    escaped, so only the chips added here are HTML (an answer can quote an uploaded file). A link
+    whose URL isn't in one of the cited passages is shown as plain text (unlink_unsourced).
     """
     valid = {shown_number(c) for c in citations}
     titles = {shown_number(c): c.get("title", "") for c in citations}
+    passages = "\n".join(c.get("text", "") for c in citations)
     out, chipped = [], False
     for n, part in enumerate(_CODE.split(streamlit_markdown(answer))):
         if n % 2:  # a code span or block: shown verbatim
@@ -556,7 +573,7 @@ def answer_html(answer: str, citations: list[dict], prefix: str) -> str:
             if m % 2:
                 out.append(segment)
                 continue
-            escaped = _TAG_START.sub("&lt;", segment)
+            escaped = unlink_unsourced(_TAG_START.sub("&lt;", segment), passages)
             chips = cite_chips(escaped, valid, prefix, titles)
             chipped = chipped or chips != escaped
             out.append(chips)
@@ -566,14 +583,98 @@ def answer_html(answer: str, citations: list[dict], prefix: str) -> str:
 
 
 def sources_line(numbers: list[int], prefix: str, titles: dict[int, str] | None = None) -> str:
-    """A muted "Sources: 1 2 3" line of chips, for an answer that cites sources without inline markers.
+    """A muted "Based on 1 2 3" line of chips, for an answer that cites sources without inline markers.
 
     The model sometimes writes no [n] markers and the agent falls back to its listed sources, so the
-    cards would have no chip pointing at them. Copying gives "Sources: [1, 2, 3]".
+    cards would have no chip pointing at them. "Based on", not "Sources:", as the SOURCES heading sits
+    right under it. Copying gives "Based on [1, 2, 3]".
     """
     group = "[" + ", ".join(map(str, numbers)) + "]"
     chips = cite_chips(group, set(numbers), prefix, titles)
-    return f'<p class="rp-sources-line"><span class="rp-sources-label">Sources:</span> {chips}</p>'
+    return f'<p class="rp-sources-line"><span class="rp-sources-label">Based on</span> {chips}</p>'
+
+
+# --------------------------------------------------------------------------- links in answers
+# A Markdown link or image: [text](url "title"); and what GFM turns into a link by itself: http(s):// and www.
+_MD_LINK = (
+    r"(?P<bang>!?)\[(?P<text>[^\[\]\n]*)\]\(\s*(?:<(?P<aurl>[^<>\n]*)>|(?P<url>(?:[^\s()<>]|\([^\s()<>]*\))+))"
+    r"""(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)"""
+)
+_BARE_URL = r"(?P<bare>(?:https?://|www\.)[^\s<>()\[\]{}\"'`]+)"
+_LINKISH = re.compile(f"{_MD_LINK}|{_BARE_URL}", re.IGNORECASE)
+# A link reference definition ("[1]: https://..." on its own line) would turn every "[1]" into a link.
+_LINK_DEFINITION = re.compile(r"^(?P<label> {0,3}\[[^\]\n]+\]):[ \t]*<?(?P<url>[^\s<>]+)>?", re.MULTILINE)
+_URL_TAIL = ".,;:!?*_~/"
+_KEPT = "\x00"  # marks a link that stays, while every other "](" is escaped
+
+
+def _url_key(url: str) -> str:
+    """A URL without its scheme, "www." and trailing punctuation: "https://www.x.org/a/." -> "x.org/a"."""
+    return re.sub(r"^(?:https?://)?(?:www\.)?", "", url, flags=re.IGNORECASE).rstrip(_URL_TAIL)
+
+
+def url_in_passages(url: str, passages: str) -> bool:
+    """True if `url` appears in the passages (with or without its scheme and "www.", case ignored).
+
+    The match must end where the passage's URL ends, so a shortened path ("github.com/micro" for
+    "github.com/microsoft/LoRA") doesn't count, and start at a URL's start ("evilgithub.com" isn't "github.com").
+    """
+    key = _url_key(url)
+    if "." not in key.split("/", 1)[0]:  # no domain
+        return False
+    start = r"(?<![\w.@-])(?:https?://)?(?:www\.)?"
+    end = r"/?(?![\w/%?#=&~+@-]|[.,;:!?][\w/%])"
+    return re.search(start + re.escape(key) + end, passages or "", re.IGNORECASE) is not None
+
+
+_SPLIT = '<span class="rp-url">{}</span>'
+
+
+def _unlinked(text: str, url: bool = True) -> str:
+    """Text that reads (and copies) as typed, without a URL in it becoming a link.
+
+    Streamlit's GFM autolinks URLs in each text node after Markdown escapes are resolved, so a backslash
+    escape doesn't help (checked in the browser). Wrapping "https:" (or the first "w" of "www.") in a span
+    splits the URL across text nodes, and no single node holds a whole URL. With `url`, "_", "*" and "~" are escaped
+    too, so they can't start emphasis (link text keeps its formatting).
+    """
+    if url:
+        text = re.sub(r"([*_~])", r"\\\1", text)
+    text = re.sub(r"(?i)(https?:)(?=//)", lambda m: _SPLIT.format(m.group(1)), text)
+    # "www." on its own is still linked, so the split goes after the first "w".
+    return re.sub(r"(?i)(w)(ww\.)", lambda m: _SPLIT.format(m.group(1)) + m.group(2), text)
+
+
+def unlink_unsourced(text: str, passages: str) -> str:
+    """Show a link as plain text unless its URL appears in one of the cited passages (display only).
+
+    A model can write a URL that no passage contains (made up, or taken from the question), and a link
+    in a cited answer looks endorsed. Markdown links and images become their text, bare URLs and www.
+    addresses stay readable but aren't clickable, and a link definition ("[1]: url") stops being one.
+    A link whose text is a citation marker ("[1](url)") keeps the marker, so it still becomes a chip.
+    """
+
+    def definition(match: re.Match) -> str:
+        if url_in_passages(match["url"], passages):
+            return match.group(0)
+        rest = match.group(0)[len(match["label"]) + 1 :]  # after "]:"; an escaped colon ends the definition
+        return f"{match['label']}\\:{_unlinked(rest)}"
+
+    def replace(match: re.Match) -> str:
+        if match["bare"] is not None:
+            bare = match["bare"]
+            return bare if url_in_passages(bare, passages) else _unlinked(bare)
+        url = match["url"] if match["url"] is not None else match["aurl"]
+        if url_in_passages(url, passages):
+            return match.group(0).replace("](", f"]{_KEPT}(", 1)
+        label = match["text"].strip()
+        if _CITE_GROUP.fullmatch(f"[{label}]"):
+            return f"[{label}]"
+        return _unlinked(label, url=False) if label else _unlinked(url)
+
+    text = _LINKISH.sub(replace, _LINK_DEFINITION.sub(definition, text))
+    # Any other "](" is a link form the patterns above don't read: escaped, it shows as typed and links nowhere.
+    return text.replace("](", "]\\(").replace(f"]{_KEPT}(", "](")
 
 
 # --------------------------------------------------------------------------- source cards

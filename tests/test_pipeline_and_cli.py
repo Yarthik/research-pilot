@@ -20,6 +20,27 @@ def test_ingest_files_and_replace_on_reingest(retriever, store, tmp_path):
     assert store.count() == count
 
 
+def test_a_failed_embedding_keeps_the_copy_already_indexed(retriever, store, tmp_path, monkeypatch):
+    from researchpilot.retrieval import embeddings
+
+    path = tmp_path / "zebras.txt"
+    path.write_text(LONG_TEXT, encoding="utf-8")
+    ingest([str(path)])
+    before = {cid for cid, (chunk, _) in store.items.items() if chunk.source == "zebras.txt"}
+    assert before
+
+    def out_of_memory(texts):
+        raise MemoryError("ONNX arena exhausted")
+
+    monkeypatch.setattr(embeddings, "embed_texts", out_of_memory)
+    path.write_text(LONG_TEXT.replace("Zebras", "Okapis"), encoding="utf-8")  # a new version of the file
+    report = ingest([str(path)])
+    assert report["ingested"] == [] and "ONNX arena exhausted" in report["failed"][0]["error"]
+    after = {cid for cid, (chunk, _) in store.items.items() if chunk.source == "zebras.txt"}
+    assert after == before  # the old copy is still there, unchanged
+    assert retriever.retrieve("zebras stripes", mode="bm25")
+
+
 def test_empty_file_is_reported(retriever, tmp_path):
     path = tmp_path / "empty.txt"
     path.write_text("   ", encoding="utf-8")

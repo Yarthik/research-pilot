@@ -22,10 +22,12 @@ for path in (ROOT, ROOT / "app"):  # importable without `pip install -e .`
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
+import budget  # noqa: E402
 import streamlit as st  # noqa: E402
 import ui  # noqa: E402
 from backend import get_backend  # noqa: E402
 from render import (  # noqa: E402
+    DAILY_LIMIT_NOTICE,
     GITHUB_URL,
     NOT_ENGLISH,
     PRIVATE_FILES_NOTE,
@@ -51,6 +53,7 @@ from runtime_env import ensure_modern_sqlite, load_streamlit_secrets  # noqa: E4
 
 load_streamlit_secrets(st.secrets)  # hosted apps keep settings in secrets; this also covers TOML booleans
 
+from researchpilot.api.schemas import MAX_QUESTION_CHARS  # noqa: E402
 from researchpilot.cli import read_sources_file  # noqa: E402
 from researchpilot.config import get_settings  # noqa: E402
 from researchpilot.ingestion.loaders import title_case_if_all_caps  # noqa: E402
@@ -105,6 +108,19 @@ except RuntimeError as exc:
 @st.cache_resource
 def backend():
     return get_backend()
+
+
+@st.cache_resource(max_entries=3)
+def daily_budget(day: str) -> budget.DailyBudget:
+    """The questions every session has asked on UTC date `day` (DEMO_DAILY_QUESTIONS); a restart resets it."""
+    return budget.DailyBudget()
+
+
+def refund_question(pending: dict) -> None:
+    """An unanswered question doesn't count: towards this session's limit, or the day's shared budget."""
+    st.session_state.questions_asked -= 1
+    if pending.get("budget_day"):  # the day it was counted on, even if the date has changed since
+        daily_budget(pending["budget_day"]).refund()
 
 
 # --------------------------------------------------------------------------- helpers
@@ -346,6 +362,12 @@ settings = get_settings()
 question_limit = settings.demo_max_questions
 questions_left = None if question_limit is None else max(question_limit - st.session_state.questions_asked, 0)
 limit_reached = questions_left == 0
+# Optional daily cap shared by every session (DEMO_DAILY_QUESTIONS), reset at 00:00 UTC; None means unlimited.
+daily_limit = settings.demo_daily_questions
+today = budget.utc_today()
+daily_left = daily_budget(today).left(daily_limit)
+daily_reached = daily_left == 0
+blocked = limit_reached or daily_reached
 can_edit = bool(info.get("ingest_enabled"))
 # Private per-visitor uploads: only when the shared corpus is read-only, and only in-process (not via the API).
 owner = st.session_state.owner
@@ -400,7 +422,9 @@ with st.sidebar:
 
 # --------------------------------------------------------------------------- chat
 has_documents = bool(sources or my_docs)
-left_text = None if questions_left is None else questions_left_text(questions_left)
+# The meter never promises more than can be asked: the smaller of the limits that are set.
+shown_left = min((n for n in (questions_left, daily_left) if n is not None), default=None)
+left_text = None if shown_left is None else questions_left_text(shown_left)
 # The composer accepts files up to the server's upload cap, not MAX_FILE_MB: a file it refuses in the browser
 # never reaches the page, so the question would go without it. The registry then rejects anything over
 # MAX_FILE_MB, before reading it, and the question is held back with a clear message.
@@ -418,9 +442,10 @@ composer_options = (
 def composer(area):
     """The chat input; with private uploads on, its attach button adds files to this session's index."""
     return area.chat_input(
-        LIMIT_PLACEHOLDER if limit_reached else PLACEHOLDER,
+        LIMIT_PLACEHOLDER if blocked else PLACEHOLDER,
         key="composer",
-        disabled=not has_documents or limit_reached,
+        max_chars=MAX_QUESTION_CHARS,  # as the API's /ask
+        disabled=not has_documents or blocked,
         **composer_options,
     )
 
@@ -436,6 +461,8 @@ def status_notices() -> None:
             f"[GitHub repository]({GITHUB_URL}).",
             icon=":material/favorite:",
         )
+    elif daily_reached:
+        st.info(DAILY_LIMIT_NOTICE, icon=":material/favorite:")
 
 
 clicked_example = None
@@ -455,7 +482,7 @@ if landing:
         submitted = composer(st.container(key="rp-composer"))
         how_clicked = ui.composer_meta(left_text, with_how_link=True)
         status_notices()
-        if has_documents and not limit_reached:
+        if has_documents and not blocked:
             clicked_example = ui.suggestions(EXAMPLES)
 else:
     for index, message in enumerate(messages):
@@ -522,7 +549,10 @@ if files:
             hold_back(errors + failed, question)
         st.rerun()  # show the new chips (and any error)
     # Sent with a question: embedded in the answer's live status, as a step with its own time.
-if question and not limit_reached:
+if question and not blocked and not daily_budget(today).take(daily_limit):
+    # Another visitor used the day's last question after this page was drawn: not sent; the rerun says why.
+    st.rerun()
+if question and not blocked:
     # Show the question and a live status at once in the chat layout, then answer on that run.
     fresh = set(st.session_state.pop("fresh", [])) | {item.name for item in prepared}
     current = backend().session_documents(owner) if session_uploads else []
@@ -533,6 +563,7 @@ if question and not limit_reached:
         "history": chat_history(),
         "attachments": attachments,
         "files": prepared,
+        "budget_day": today if daily_limit is not None else None,  # counted in the day's shared budget
     }
     st.session_state.questions_asked += 1
     user_message = {"role": "user", "content": question}
@@ -617,7 +648,7 @@ if pending:
                         if indexing:
                             result["indexing"] = indexing  # kept out of the answer's own time
             except LLMRateLimitError as exc:  # the provider's quota is used up: friendly message, not the error
-                notice = rate_limit_notice(exc.daily)
+                notice = rate_limit_notice(exc.daily, getattr(exc, "too_large", False))
             except LLMConfigError as exc:  # for whoever runs the app, so it names the settings
                 failure = f"The LLM isn't configured: {exc}. Set LLM_PROVIDER, LLM_MODEL and the API key in `.env`."
             except Exception:  # anything else: a friendly message; the details go to the log, not the page
@@ -631,7 +662,7 @@ if pending:
                 status.update(label=stopped, state="error", expanded=False)
         if held_back:  # the file couldn't be indexed: the question goes back to the message box, uncounted
             messages.pop()
-            st.session_state.questions_asked -= 1
+            refund_question(pending)
             mark_fresh([a["source"] for a in pending.get("attachments") or []])  # any that did index stay new
             hold_back([held_back], pending["question"])
             st.rerun()
@@ -640,9 +671,9 @@ if pending:
             render_result(result, prefix=f"m{len(messages)}")
             messages.append({"role": "assistant", "result": result})
             if result.get("clarification"):  # it only listed the documents (no model call): not counted
-                st.session_state.questions_asked -= 1
+                refund_question(pending)
             st.rerun()  # update the questions-left line, and disable the composer once the limit is hit
-        st.session_state.questions_asked -= 1  # only answered questions count towards the demo limit
+        refund_question(pending)  # only answered questions count towards the demo limits
         # Its files are still new: asked again, "What is it about?" still means them.
         st.session_state.fresh = [a["source"] for a in pending.get("attachments") or []]
         if notice:

@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 Mode = Literal["vector", "bm25", "hybrid", "hybrid_rerank"]
+MAX_QUESTION_CHARS = 2000  # also the chat box's limit in the UI
 
 
 class Turn(BaseModel):
@@ -16,7 +17,10 @@ class Turn(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(
-        ..., min_length=1, max_length=2000, examples=["How does LoRA reduce the number of trainable parameters?"]
+        ...,
+        min_length=1,
+        max_length=MAX_QUESTION_CHARS,
+        examples=["How does LoRA reduce the number of trainable parameters?"],
     )
     mode: Mode | None = Field(None, description="Retrieval mode; defaults to the server setting")
     max_rounds: int | None = Field(None, ge=1, le=5, description="Max retrieval rounds; defaults to the server setting")

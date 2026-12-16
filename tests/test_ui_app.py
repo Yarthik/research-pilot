@@ -242,7 +242,7 @@ def test_an_answer_without_inline_markers_lists_its_sources_as_chips(loaded_retr
     at.chat_input[0].set_value("How does LoRA work?").run()
     assert not at.exception
     answer = next(m.value for m in at.markdown if "LoRA freezes the pretrained weights and" in m.value)
-    assert '<p class="rp-sources-line"><span class="rp-sources-label">Sources:</span>' in answer
+    assert '<p class="rp-sources-line"><span class="rp-sources-label">Based on</span>' in answer
     assert answer.count('<a class="rp-cite" href="#m1-1"') == 1  # the line's chip links to the card
     assert at.button(key="src-m1-1")
 
@@ -638,3 +638,155 @@ def test_a_file_that_fails_to_index_after_sending_puts_the_question_back(loaded_
     assert at.session_state["questions_asked"] == 0 and not at.session_state["messages"]
     assert at.error[0].value.startswith("Private uploads are at capacity right now.")
     assert at.chat_input[0].proto.value == "Why do zebras migrate?"
+
+
+# --------------------------------------------------------------------------- daily question budget (H4)
+DAILY_NOTICE = "The demo has reached its daily question limit, shared by all visitors"
+ANSWERED = {"ResearchPlan": [PLAN], "ContextGrade": [{"verdict": "sufficient"}], "Answer": [ANSWER]}
+
+
+@pytest.fixture
+def day(monkeypatch):
+    """A fresh daily budget and a UTC date the test can move: day["today"] = "..."."""
+    import sys
+
+    import streamlit as st
+
+    sys.path.insert(0, str(APP.parent))
+    import budget
+
+    current = {"today": "2026-12-16"}
+    monkeypatch.setattr(budget, "utc_today", lambda: current["today"])
+    st.cache_resource.clear()  # the budget lives in st.cache_resource, shared by every AppTest in this process
+    yield current
+    st.cache_resource.clear()
+
+
+def _daily_app(monkeypatch, limit: str = "1", **env) -> AppTest:
+    return _app(monkeypatch, DEMO_DAILY_QUESTIONS=limit, **env)
+
+
+def _ask(at: AppTest, question: str = "How does LoRA work?") -> AppTest:
+    return at.chat_input[0].set_value(question).run()
+
+
+def _is_blocked(at: AppTest) -> bool:
+    return (
+        at.chat_input[0].disabled
+        and _placeholder(at) == "Demo limit reached"
+        and any(DAILY_NOTICE in i.value and "00:00 UTC (5:30 AM IST)" in i.value for i in at.info)
+        and not _example_buttons(at)
+    )
+
+
+def test_the_daily_budget_is_shared_by_every_session(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    alice = _daily_app(monkeypatch, "2").run()
+    assert not alice.exception and not _is_blocked(alice)
+    _ask(alice)
+    assert any("rank decomposition" in m.value for m in alice.markdown) and not _is_blocked(alice)
+
+    bob = _daily_app(monkeypatch, "2").run()  # another visitor, with a session of his own
+    assert bob.session_state["questions_asked"] == 0 and not _is_blocked(bob)
+    _ask(bob)
+    assert any("rank decomposition" in m.value for m in bob.markdown)
+    assert _is_blocked(bob)  # the day's second question was the last one, for everyone
+    assert _is_blocked(alice.run())
+    assert _is_blocked(_daily_app(monkeypatch, "2").run())  # and for a third visitor
+
+
+def test_reloading_the_page_doesnt_reset_the_daily_budget(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    at = _daily_app(monkeypatch, "1", DEMO_MAX_QUESTIONS="5").run()
+    _ask(at)
+    assert _is_blocked(at)
+    reloaded = _daily_app(monkeypatch, "1", DEMO_MAX_QUESTIONS="5").run()  # a reload is a new session
+    assert reloaded.session_state["questions_asked"] == 0  # its own allowance is fresh...
+    assert _is_blocked(reloaded)  # ...the day's budget isn't
+    assert any(c.value == "No questions left" for c in reloaded.caption)  # not "5 questions left"
+
+
+def test_a_new_utc_day_resets_the_daily_budget(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    at = _ask(_daily_app(monkeypatch).run())
+    assert _is_blocked(at)
+    day["today"] = "2026-12-17"  # past 00:00 UTC
+    assert not _is_blocked(at.run())
+    assert not _is_blocked(_daily_app(monkeypatch).run())
+    _ask(at)
+    assert _is_blocked(at)
+
+
+def test_a_rate_limited_question_is_refunded_to_the_daily_budget(loaded_retriever, fake_llm, monkeypatch, day):
+    from tests.conftest import quota_error
+
+    fake_llm.responses = {"ResearchPlan": [quota_error(daily=False)]}
+    at = _ask(_daily_app(monkeypatch).run())
+    assert any("try again in a minute" in w.value for w in at.warning)  # the rate-limit notice, as before
+    assert not _is_blocked(at)
+    fake_llm.responses = ANSWERED
+    other = _ask(_daily_app(monkeypatch).run())  # the refunded question is still there for anyone
+    assert any("rank decomposition" in m.value for m in other.markdown) and _is_blocked(other)
+
+
+def test_questions_that_list_the_documents_dont_use_the_daily_budget(loaded_retriever, fake_llm, monkeypatch, day):
+    at = _ask(_daily_app(monkeypatch).run(), "What is it about?")
+    assert any(m.value.startswith("Which document do you mean?") for m in at.markdown)
+    assert not _is_blocked(at)
+
+
+def test_the_last_question_taken_meanwhile_is_not_sent(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    alice = _daily_app(monkeypatch, DEMO_MAX_QUESTIONS="3").run()  # her page was drawn while one was left...
+    _ask(_daily_app(monkeypatch).run())  # ...then someone else used it
+    calls = len(fake_llm.calls)
+    _ask(alice, "What does LoRA freeze?")
+    assert not alice.exception and not alice.session_state["messages"] and len(fake_llm.calls) == calls  # not sent
+    assert alice.session_state["questions_asked"] == 0 and _is_blocked(alice)  # nor counted; the notice says why
+
+
+def test_questions_left_shows_the_smaller_of_the_session_and_daily_limits(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    _ask(_daily_app(monkeypatch, "2").run())  # another visitor uses 1 of today's 2
+    at = _daily_app(monkeypatch, "2", DEMO_MAX_QUESTIONS="5").run()
+    assert at.session_state["questions_asked"] == 0  # 5 left in this session, but only 1 today
+    assert [c.value for c in at.caption if "left" in c.value] == ["1 question left"]
+    assert not at.chat_input[0].disabled
+
+
+def test_questions_left_with_only_one_limit_set(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    daily_only = _daily_app(monkeypatch, "3").run()
+    assert [c.value for c in daily_only.caption if "left" in c.value] == ["3 questions left"]
+    _ask(daily_only)
+    assert [c.value for c in daily_only.caption if "left" in c.value] == ["2 questions left"]
+    monkeypatch.delenv("DEMO_DAILY_QUESTIONS")
+    session_only = _app(monkeypatch, DEMO_MAX_QUESTIONS="4").run()
+    assert [c.value for c in session_only.caption if "left" in c.value] == ["4 questions left"]
+
+
+def test_no_daily_limit_by_default(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    for _ in range(3):
+        at = _ask(_app(monkeypatch).run())
+        assert not at.chat_input[0].disabled and not any(DAILY_NOTICE in i.value for i in at.info)
+
+
+# --------------------------------------------------------------------------- chat box (L1)
+def test_the_chat_box_takes_at_most_2000_characters_like_the_api(loaded_retriever, monkeypatch):
+    from researchpilot.api.schemas import AskRequest
+
+    at = _app(monkeypatch).run()
+    assert at.chat_input[0].proto.max_chars == 2000
+    assert AskRequest.model_fields["question"].metadata[-1].max_length == 2000
+
+
+def test_a_request_too_large_for_the_model_gets_its_own_message(loaded_retriever, fake_llm, monkeypatch):
+    from researchpilot.llm import LLMRateLimitError
+
+    fake_llm.responses = {"ResearchPlan": [LLMRateLimitError(too_large=True, detail="org_secret 413")]}
+    at = _ask(_app(monkeypatch, DEMO_MAX_QUESTIONS="2").run())
+    assert not at.exception
+    (warning,) = at.warning
+    assert "shorter or more specific question" in warning.value and "in a minute" not in warning.value
+    assert at.session_state["questions_asked"] == 0  # refunded, like any rate limit

@@ -37,8 +37,10 @@ def ingest_document(doc: Document, refresh: bool = True) -> dict:
         raise LoaderError(UNREADABLE)
     if not check.english:
         log.warning("%s doesn't look like English; ResearchPilot is tuned for English", doc.source)
+    # Embed first: if embedding fails, the copy already in the index stays as it was.
+    vectors = embeddings.embed_texts([c.text for c in chunks])
     retriever.store.delete_source(doc.source)
-    retriever.store.add(chunks, embeddings.embed_texts([c.text for c in chunks]))
+    retriever.store.add(chunks, vectors)
     if refresh:
         retriever.refresh()
     return {

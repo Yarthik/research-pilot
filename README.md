@@ -106,15 +106,15 @@ curl -s localhost:8000/ask -H 'Content-Type: application/json' \
   -d '{"question": "What are RAG-Sequence and RAG-Token?"}' | jq '.answer, .citations[].title'
 ```
 
-Set `API_KEY` to require an `X-API-Key` header, and `ALLOW_INGEST=false` to make the corpus read-only for a public demo.
+Set `API_KEY` to require an `X-API-Key` header (the API logs a warning at startup when ingestion is on without one), and `ALLOW_INGEST=false` to make the corpus read-only for a public demo. URL ingestion downloads only from public http(s) addresses: private, loopback and link-local hosts are refused, at every redirect, and downloads are capped at `MAX_UPLOAD_MB` and 50 PDF pages. A request body over `MAX_UPLOAD_MB` gets a 413.
 
 ### Docker
 
 ```bash
-docker compose up --build      # UI on :8501, API on :8000, sample papers ingested on first start
+docker compose up --build      # UI on :8501, API on 127.0.0.1:8000, sample papers ingested on first start
 ```
 
-The compose setup runs the UI and API as separate services; the UI talks to the API over HTTP, and the API owns the document index. For a single container (the UI and agent in one process): `docker build -t researchpilot . && docker run -p 7860:7860 --env-file .env researchpilot`.
+The compose setup runs the UI and API as separate services; the UI talks to the API over HTTP, and the API owns the document index. The API's port is published on 127.0.0.1 only, so other machines reach the UI but not the API. For a single container (the UI and agent in one process): `docker build -t researchpilot . && docker run -p 7860:7860 --env-file .env researchpilot`.
 
 **Deploying the live demo** is free on [Streamlit Community Cloud](https://share.streamlit.io): connect the GitHub repo, set `app/streamlit_app.py` as the entry point and paste a few secrets, about five minutes of clicking. The app was profiled for that host's ~2.7 GB memory limit (it peaks below 1 GB, see Design decisions). Steps, secrets and the Hugging Face Docker Space alternative (now a paid feature) are in [docs/DEPLOY.md](docs/DEPLOY.md).
 
@@ -197,7 +197,9 @@ Everything is set through environment variables or `.env` (see [.env.example](.e
 | `EMBEDDING_MODEL` / `RERANKER_MODEL` | `BAAI/bge-small-en-v1.5` / `Xenova/ms-marco-MiniLM-L-6-v2` | Local FastEmbed (ONNX) models |
 | `TAVILY_API_KEY` | unset | Enables web search when the planner decides documents won't cover a question |
 | `API_KEY`, `ALLOW_INGEST`, `MAX_UPLOAD_MB` | unset, `true`, `20` | API protection for public deployments |
+| `CORS_ORIGINS` | `http://localhost:8501,http://127.0.0.1:8501` | Browser origins the API accepts (comma-separated; `*` for any). The UI calls the API from its server, so it doesn't need CORS |
 | `AUTO_INGEST_SAMPLES`, `DEMO_MAX_QUESTIONS` | unset, unset | Public demo: ingest the sample papers on first start; cap questions per UI session (unset = unlimited) |
+| `DEMO_DAILY_QUESTIONS` | unset | Public demo: cap UI questions per UTC day, shared by all sessions (unset = unlimited; kept in memory, so a restart resets it) |
 | `ALLOW_SESSION_UPLOADS` | `false` | UI with `ALLOW_INGEST=false`: each session may add 2 private, temporary files (5 MB each; of a longer file, the first 50 pages are searched) |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY` | unset | Send LangGraph traces to LangSmith |
 
