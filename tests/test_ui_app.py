@@ -701,10 +701,9 @@ def test_reloading_the_page_doesnt_reset_the_daily_budget(loaded_retriever, fake
     _ask(at)
     assert _is_blocked(at)
     reloaded = _daily_app(monkeypatch, "1", DEMO_MAX_QUESTIONS="5").run()  # a reload is a new session
-    assert reloaded.session_state["questions_asked"] == 0 and any(
-        c.value == "5 questions left" for c in reloaded.caption
-    )
-    assert _is_blocked(reloaded)  # its own allowance is fresh, the day's budget isn't
+    assert reloaded.session_state["questions_asked"] == 0  # its own allowance is fresh...
+    assert _is_blocked(reloaded)  # ...the day's budget isn't
+    assert any(c.value == "No questions left" for c in reloaded.caption)  # not "5 questions left"
 
 
 def test_a_new_utc_day_resets_the_daily_budget(loaded_retriever, fake_llm, monkeypatch, day):
@@ -744,6 +743,26 @@ def test_the_last_question_taken_meanwhile_is_not_sent(loaded_retriever, fake_ll
     _ask(alice, "What does LoRA freeze?")
     assert not alice.exception and not alice.session_state["messages"] and len(fake_llm.calls) == calls  # not sent
     assert alice.session_state["questions_asked"] == 0 and _is_blocked(alice)  # nor counted; the notice says why
+
+
+def test_questions_left_shows_the_smaller_of_the_session_and_daily_limits(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    _ask(_daily_app(monkeypatch, "2").run())  # another visitor uses 1 of today's 2
+    at = _daily_app(monkeypatch, "2", DEMO_MAX_QUESTIONS="5").run()
+    assert at.session_state["questions_asked"] == 0  # 5 left in this session, but only 1 today
+    assert [c.value for c in at.caption if "left" in c.value] == ["1 question left"]
+    assert not at.chat_input[0].disabled
+
+
+def test_questions_left_with_only_one_limit_set(loaded_retriever, fake_llm, monkeypatch, day):
+    fake_llm.responses = ANSWERED
+    daily_only = _daily_app(monkeypatch, "3").run()
+    assert [c.value for c in daily_only.caption if "left" in c.value] == ["3 questions left"]
+    _ask(daily_only)
+    assert [c.value for c in daily_only.caption if "left" in c.value] == ["2 questions left"]
+    monkeypatch.delenv("DEMO_DAILY_QUESTIONS")
+    session_only = _app(monkeypatch, DEMO_MAX_QUESTIONS="4").run()
+    assert [c.value for c in session_only.caption if "left" in c.value] == ["4 questions left"]
 
 
 def test_no_daily_limit_by_default(loaded_retriever, fake_llm, monkeypatch, day):

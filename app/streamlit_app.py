@@ -365,7 +365,8 @@ limit_reached = questions_left == 0
 # Optional daily cap shared by every session (DEMO_DAILY_QUESTIONS), reset at 00:00 UTC; None means unlimited.
 daily_limit = settings.demo_daily_questions
 today = budget.utc_today()
-daily_reached = daily_budget(today).left(daily_limit) == 0
+daily_left = daily_budget(today).left(daily_limit)
+daily_reached = daily_left == 0
 blocked = limit_reached or daily_reached
 can_edit = bool(info.get("ingest_enabled"))
 # Private per-visitor uploads: only when the shared corpus is read-only, and only in-process (not via the API).
@@ -421,7 +422,9 @@ with st.sidebar:
 
 # --------------------------------------------------------------------------- chat
 has_documents = bool(sources or my_docs)
-left_text = None if questions_left is None else questions_left_text(questions_left)
+# The meter never promises more than can be asked: the smaller of the limits that are set.
+shown_left = min((n for n in (questions_left, daily_left) if n is not None), default=None)
+left_text = None if shown_left is None else questions_left_text(shown_left)
 # The composer accepts files up to the server's upload cap, not MAX_FILE_MB: a file it refuses in the browser
 # never reaches the page, so the question would go without it. The registry then rejects anything over
 # MAX_FILE_MB, before reading it, and the question is held back with a clear message.

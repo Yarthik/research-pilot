@@ -198,7 +198,8 @@ Stage 7 fixes, batch B: hardening (2026-12-16, branch `hardening`; pushed, not m
   where `questions_asked` is refunded. Used up: `render.DAILY_LIMIT_NOTICE` (resets 00:00 UTC / 5:30 AM IST),
   the composer disabled with "Demo limit reached", no suggestions. If another visitor took the last question
   after the page was drawn, the question is silently not sent and the rerun shows the notice (Streamlit
-  won't put text back into a disabled chat box). The questions-left meter stays per session. A restart resets
+  won't put text back into a disabled chat box). The questions-left meter shows min(session left, daily left)
+  of the limits that are set, so it never promises more than can be asked. A restart resets
   the count (documented in DEPLOY.md). AppTest tests use the `day` fixture (patches `budget.utc_today`,
   clears st.cache_resource).
 - L1: chat box `max_chars=MAX_QUESTION_CHARS` (2000, from `api/schemas.py`, also AskRequest's cap).
@@ -226,7 +227,7 @@ Stage 7 fixes, batch B: hardening (2026-12-16, branch `hardening`; pushed, not m
   7.1.0 pinned in requirements-dev.txt. L6: .dockerignore has .env, .env.* (not .env.example) and
   .streamlit/secrets.toml.
 
-**Tests:** 446 collected = 445 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `hardening`, 2026-12-16). Update when it changes.
+**Tests:** 448 collected = 447 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `hardening`, 2026-12-16). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets
