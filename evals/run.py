@@ -95,7 +95,18 @@ def run_retrieval(dataset: list[dict], modes: list[str], k: int, retriever=None)
             latency_ms = (time.perf_counter() - start) * 1000
             hits = [metrics.Hit(chunk.source, chunk.text) for chunk, _ in results]
             scores = metrics.retrieval_scores(hits, row["sources"], row["keywords"])
-            rows.append({"id": row["id"], "type": row["type"], "latency_ms": round(latency_ms, 1), **scores})
+            # What was retrieved, in rank order, so a finding about a ranking can be checked against the file.
+            top = [
+                {
+                    "source": chunk.source,
+                    "page": chunk.page,
+                    "snippet": _snippet(chunk.text),
+                    "relevant": metrics.is_relevant(hit, row["sources"], row["keywords"]),
+                }
+                for (chunk, _), hit in zip(results, hits, strict=True)
+            ]
+            latency = round(latency_ms, 1)
+            rows.append({"id": row["id"], "type": row["type"], "latency_ms": latency, **scores, "top": top})
         multi = [r for r in rows if r["type"] == "multi"]
         summary[mode] = {
             "questions": len(rows),
@@ -108,6 +119,17 @@ def run_retrieval(dataset: list[dict], modes: list[str], k: int, retriever=None)
     never_found = [row["id"] for i, row in enumerate(questions) if all(details[m][i]["hit"] == 0 for m in modes)]
     meta = {**_meta(), "k": k, "labels": labels_fingerprint(questions)}
     return {"meta": meta, "summary": summary, "never_found": never_found, "details": details}
+
+
+SNIPPET_CHARS = 120
+
+
+def _snippet(text: str, limit: int = SNIPPET_CHARS) -> str:
+    """The start of a chunk on one line, cut at a word boundary: enough to tell which passage it is."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0] + "…"
 
 
 def labels_fingerprint(questions: list[dict]) -> str:
@@ -176,15 +198,61 @@ def _token_totals(rows: list[dict]) -> dict:
     return totals
 
 
+def _saved_meta(path: Path | None) -> dict:
+    """The meta of a saved answer-eval result file ({} if there is none)."""
+    if path is None or not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8")).get("meta", {})
+
+
+def _env_pair(provider_var: str, model_var: str, name: str) -> str:
+    """ "groq/qwen/qwen3.8-27b" -> "JUDGE_PROVIDER=groq JUDGE_MODEL=qwen/qwen3.8-27b"."""
+    provider, _, model = str(name).partition("/")
+    return f"{provider_var}={provider} {model_var}={model}"
+
+
+def _matching_setting(key: str, value) -> str:
+    """How to run with a saved file's setting `key` (for the message when the settings differ)."""
+    if key == "llm":
+        return f"set {_env_pair('LLM_PROVIDER', 'LLM_MODEL', value)}"
+    if key == "judge":
+        return f"set {_env_pair('JUDGE_PROVIDER', 'JUDGE_MODEL', value)} (or unset both: the saved judge is used)"
+    if key == "mode":
+        return f"pass --mode {value}"
+    if key == "max_rounds":
+        return f"pass --rounds {value}"
+    return f"its answers were graded with judge prompt v{value}: re-grade them with `python -m evals rejudge`"
+
+
+def _judge_for(path: Path | None, saved_judge: str | None):
+    """The judge for a run saved in `path`: the one it was graded by, unless JUDGE_PROVIDER / JUDGE_MODEL
+    name a different one, which stops the run (mixing two judges' verdicts in one file would be meaningless)."""
+    from .judge import get_judge, judge_from_env
+
+    env = judge_from_env()
+    if saved_judge and env and env != saved_judge:
+        raise SystemExit(
+            f"{path} was judged by {saved_judge}, but JUDGE_PROVIDER / JUDGE_MODEL name {env}. "
+            f"To use the saved judge, unset both or set {_env_pair('JUDGE_PROVIDER', 'JUDGE_MODEL', saved_judge)}. "
+            "Nothing was changed."
+        )
+    return get_judge(saved_judge)
+
+
 def _load_checkpoint(path: Path | None, meta: dict) -> tuple[list[dict], str | None]:
     """Rows already evaluated by an earlier run with the same configuration, and that run's date."""
     if path is None or not path.exists():
         return [], None
     saved = json.loads(path.read_text(encoding="utf-8"))
     keys = ("llm", "mode", "max_rounds", "judge", "judge_prompt")
-    if any(saved["meta"].get(k) != meta.get(k) for k in keys):
-        theirs = {k: saved["meta"].get(k) for k in keys}
-        raise SystemExit(f"{path} was made with a different configuration {theirs}; delete it to start over.")
+    differ = [k for k in keys if saved["meta"].get(k) != meta.get(k)]
+    if differ:
+        found = ", ".join(f"{k} {saved['meta'].get(k)!r} (now {meta.get(k)!r})" for k in differ)
+        how = "; ".join(_matching_setting(k, saved["meta"].get(k)) for k in differ)
+        raise SystemExit(
+            f"{path} was made with other settings: {found}. To resume it or rebuild its table, run with the "
+            f"settings it was made with: {how}. Nothing was changed."
+        )
     return saved["details"], saved["meta"].get("date")
 
 
@@ -212,10 +280,8 @@ def run_answers(
     if ask_fn is None:
         from researchpilot.agent.graph import ask as ask_fn
     judge_name = "custom"
-    if judge is None:
-        from .judge import get_judge
-
-        judge, judge_name = get_judge()
+    if judge is None:  # a saved run keeps the judge it was graded by (see _judge_for)
+        judge, judge_name = _judge_for(checkpoint, _saved_meta(checkpoint).get("judge"))
 
     meta = {
         **_meta(),
@@ -336,13 +402,11 @@ def rejudge_correctness(path: Path, dataset: list[dict], judge=None, delay: floa
     Also recomputes abstention with the current definition. Verdicts already made with the current
     prompt are kept, so an interrupted re-grade resumes. Faithfulness is left as it is.
     """
-    from .judge import CORRECTNESS_PROMPT_VERSION, get_judge, judge_correctness
+    from .judge import CORRECTNESS_PROMPT_VERSION, judge_correctness
 
     saved = json.loads(path.read_text(encoding="utf-8"))
-    if judge is None:
-        judge, judge_name = get_judge()
-        if judge_name != saved["meta"]["judge"]:
-            raise SystemExit(f"{path} was judged by {saved['meta']['judge']}, not {judge_name}; set JUDGE_MODEL.")
+    if judge is None:  # the judge the file was graded by; JUDGE_PROVIDER / JUDGE_MODEL may only confirm it
+        judge, _ = _judge_for(path, saved["meta"]["judge"])
     by_id = {row["id"]: row for row in dataset}
 
     def save() -> None:

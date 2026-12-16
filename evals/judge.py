@@ -70,13 +70,26 @@ SCORES = {"correct": 1.0, "partially_correct": 0.5, "incorrect": 0.0}
 JUDGE_MAX_TOKENS = 1000
 
 
-def get_judge():
-    """Judge model: JUDGE_PROVIDER / JUDGE_MODEL, defaulting to the main LLM; JUDGE_MAX_TOKENS caps a verdict."""
+def judge_from_env() -> str | None:
+    """The judge JUDGE_PROVIDER / JUDGE_MODEL name ("provider/model", the other part defaulting to the main
+    LLM's), or None when neither is set."""
+    if not (os.environ.get("JUDGE_PROVIDER") or os.environ.get("JUDGE_MODEL")):
+        return None
     s = get_settings()
-    provider = os.environ.get("JUDGE_PROVIDER") or s.llm_provider
-    model = os.environ.get("JUDGE_MODEL") or s.llm_model
+    return f"{os.environ.get('JUDGE_PROVIDER') or s.llm_provider}/{os.environ.get('JUDGE_MODEL') or s.llm_model}"
+
+
+def get_judge(saved: str | None = None):
+    """Judge model and its name ("provider/model"); JUDGE_MAX_TOKENS caps a verdict.
+
+    JUDGE_PROVIDER / JUDGE_MODEL when set; otherwise `saved` (the judge a saved result file was graded
+    by, from its meta), so a saved run is resumed or re-tabled with its own judge; otherwise the main LLM.
+    """
+    s = get_settings()
+    name = judge_from_env() or saved or f"{s.llm_provider}/{s.llm_model}"
+    provider, model = name.split("/", 1)
     max_tokens = int(os.environ.get("JUDGE_MAX_TOKENS") or JUDGE_MAX_TOKENS)
-    return llm_module.make_llm(provider, model, temperature=0.0, max_tokens=max_tokens), f"{provider}/{model}"
+    return llm_module.make_llm(provider, model, temperature=0.0, max_tokens=max_tokens), name
 
 
 def judge_correctness(judge, question: str, reference: str, answer: str) -> dict:
