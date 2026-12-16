@@ -286,6 +286,9 @@ one nowrap `.rp-cites` wrapper and turns the space before the run into a no-brea
 copies the NBSP as a plain space, checked with a real Ctrl+C). Checked on the harness with the phone tile's answer
 at 320-430 px, 375 and 1440, both themes; the phone answer tile was then retaken (ReAct, 2 rounds), and once more
 because that take's badge read 23.9 s (Groq was slow; README 2-round p95 is 10.0 s): the tile now shows 7.7 s.
+The hero GIF has the tiles' hairline and rounded corners (corners transparent, 1-bit), written by Pillow: ffmpeg's
+GIF encoder stores whole frames once the palette has a transparent colour (17 MB vs 454 KB). The tiles are a
+borderless centred <p> (3 x width=32%) with one caption line, no table (GitHub draws cell borders).
 
 **Tests:** 462 collected = 461 fast (`-m "not slow"`) + 1 slow; ruff clean (readme-visuals, 2026-12-17). Update when it changes.
 

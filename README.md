@@ -10,31 +10,21 @@
 
 ![ResearchPilot in dark mode, with the sidebar showing the Hybrid search method and the five papers in the library. The "May search twice" suggestion is clicked: "What tool does ReAct use for knowledge-intensive tasks like HotpotQA, and which actions does it support?" The agent's steps stream in: planned 1 search, search round 1 found 5 passages, the check finds the supported actions missing and searches again, search round 2 found 6 more, then it writes the answer. The answer says ReAct uses a simple Wikipedia web API with three actions, search, lookup and finish, with citation chips 1 and 2; clicking chip 2 highlights the second source card, ReAct page 4.](docs/images/demo.gif)
 
-<table>
-  <tr>
-    <td valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: light)" srcset="docs/images/phone-answer-light.png">
-        <img src="docs/images/phone-answer-dark.png" width="240" alt="On a phone, the question What tool does ReAct use for knowledge-intensive tasks like HotpotQA, and which actions does it support? Under it: Searched 2 rounds, 8 passages, 7.7 s. The answer: ReAct uses a simple Wikipedia web API as its external tool for HotpotQA, cited with chips 1 and 2, then a list of its three actions, search, lookup and finish, cited with chip 1; below it source card 1, ReAct page 4.">
-      </picture>
-      <br><sub>The answer cites its sources inline; each chip links to a source card.</sub>
-    </td>
-    <td valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: light)" srcset="docs/images/source-dialog-light.png">
-        <img src="docs/images/source-dialog-dark.png" width="240" alt="On a phone, the Source 2 dialog: the title Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, page 9, the full cited passage, and an Open PDF at page 9 button.">
-      </picture>
-      <br><sub>Tap a citation to read the full passage, with a link to that page of the PDF.</sub>
-    </td>
-    <td valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: light)" srcset="docs/images/declined-light.png">
-        <img src="docs/images/declined-dark.png" width="240" alt="On a phone, the question What learning rate was used to train GPT-4? answered with: The provided sources do not contain any information about the learning rate used to train GPT-4. A hint below suggests asking about the papers in the library or attaching a file.">
-      </picture>
-      <br><sub>When the papers don't cover a question, it says so instead of guessing.</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/phone-answer-light.png">
+    <img src="docs/images/phone-answer-dark.png" width="32%" alt="On a phone, the question What tool does ReAct use for knowledge-intensive tasks like HotpotQA, and which actions does it support? Under it: Searched 2 rounds, 8 passages, 7.7 s. The answer: ReAct uses a simple Wikipedia web API as its external tool for HotpotQA, cited with chips 1 and 2, then a list of its three actions, search, lookup and finish, cited with chip 1; below it source card 1, ReAct page 4.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/source-dialog-light.png">
+    <img src="docs/images/source-dialog-dark.png" width="32%" alt="On a phone, the Source 2 dialog: the title Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, page 9, the full cited passage, and an Open PDF at page 9 button.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/declined-light.png">
+    <img src="docs/images/declined-dark.png" width="32%" alt="On a phone, the question What learning rate was used to train GPT-4? answered with: The provided sources do not contain any information about the learning rate used to train GPT-4. A hint below suggests asking about the papers in the library or attaching a file.">
+  </picture>
+</p>
+<p align="center"><sub>Left to right: the answer cites its sources inline, each chip linking to a source card · tap a citation to read the full passage, with a link to that page of the PDF · when the papers don't cover a question, it says so instead of guessing.</sub></p>
 
 <!-- EVAL:RESULTS:START -->
 **Results** on the labelled set ([details](#evaluation)): `hybrid` retrieval puts a passage with the answer in the top 5 for 96% of 25 questions; over 29 questions (2 retrieval rounds, LLM-judged), answers score 94% on correctness and 96.5% on faithfulness to the cited passages, and the agent declined all 4 questions the papers don't answer.
