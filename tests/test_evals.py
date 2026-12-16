@@ -127,6 +127,19 @@ def test_run_retrieval(loaded_retriever):
     assert "| Hybrid + rerank | 100.0% |" in table
 
 
+def test_run_retrieval_saves_the_top_k_of_every_question(loaded_retriever):
+    result = run_retrieval(DATA, ["bm25", "hybrid"], k=3, retriever=loaded_retriever)
+    for mode, rows in result["details"].items():
+        expected = {r["id"]: r for r in DATA}
+        for row in rows:
+            ranked = loaded_retriever.retrieve(expected[row["id"]]["question"], mode=mode, final_k=3)
+            assert [(t["source"], t["page"]) for t in row["top"]] == [(c.source, c.page) for c, _ in ranked]
+            assert all(t["snippet"] and len(t["snippet"]) <= 121 and "\n" not in t["snippet"] for t in row["top"])
+            # The first relevant entry is the rank the metrics report.
+            relevant = [i for i, t in enumerate(row["top"], start=1) if t["relevant"]]
+            assert (relevant[0] if relevant else None) == row["first_relevant_rank"]
+
+
 def test_run_answers_with_fake_agent_and_judge(fake_llm):
     def fake_ask(question, mode=None, max_rounds=None):
         if "Australia" in question:

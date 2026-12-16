@@ -95,7 +95,18 @@ def run_retrieval(dataset: list[dict], modes: list[str], k: int, retriever=None)
             latency_ms = (time.perf_counter() - start) * 1000
             hits = [metrics.Hit(chunk.source, chunk.text) for chunk, _ in results]
             scores = metrics.retrieval_scores(hits, row["sources"], row["keywords"])
-            rows.append({"id": row["id"], "type": row["type"], "latency_ms": round(latency_ms, 1), **scores})
+            # What was retrieved, in rank order, so a finding about a ranking can be checked against the file.
+            top = [
+                {
+                    "source": chunk.source,
+                    "page": chunk.page,
+                    "snippet": _snippet(chunk.text),
+                    "relevant": metrics.is_relevant(hit, row["sources"], row["keywords"]),
+                }
+                for (chunk, _), hit in zip(results, hits, strict=True)
+            ]
+            latency = round(latency_ms, 1)
+            rows.append({"id": row["id"], "type": row["type"], "latency_ms": latency, **scores, "top": top})
         multi = [r for r in rows if r["type"] == "multi"]
         summary[mode] = {
             "questions": len(rows),
@@ -108,6 +119,17 @@ def run_retrieval(dataset: list[dict], modes: list[str], k: int, retriever=None)
     never_found = [row["id"] for i, row in enumerate(questions) if all(details[m][i]["hit"] == 0 for m in modes)]
     meta = {**_meta(), "k": k, "labels": labels_fingerprint(questions)}
     return {"meta": meta, "summary": summary, "never_found": never_found, "details": details}
+
+
+SNIPPET_CHARS = 120
+
+
+def _snippet(text: str, limit: int = SNIPPET_CHARS) -> str:
+    """The start of a chunk on one line, cut at a word boundary: enough to tell which passage it is."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0] + "…"
 
 
 def labels_fingerprint(questions: list[dict]) -> str:

@@ -145,34 +145,34 @@ The `evals/` harness measures the system rather than eyeballing it. The labelled
 <!-- EVAL:RETRIEVAL:START -->
 | Retrieval mode | Hit rate@5 | MRR@5 | Multi-doc source recall@5 | p50 latency |
 | --- | ---: | ---: | ---: | ---: |
-| Vector only | 92.0% | 0.631 | 50.0% | 12 ms |
+| Vector only | 92.0% | 0.631 | 50.0% | 10 ms |
 | BM25 only | 88.0% | 0.743 | 62.5% | 1 ms |
-| Hybrid (RRF) | 96.0% | 0.751 | 62.5% | 16 ms |
-| Hybrid + rerank | 96.0% | 0.665 | 75.0% | 1251 ms |
+| Hybrid (RRF) | 96.0% | 0.751 | 62.5% | 11 ms |
+| Hybrid + rerank | 96.0% | 0.665 | 75.0% | 1017 ms |
 
-_25 labelled questions · embeddings `BAAI/bge-small-en-v1.5` · reranker `Xenova/ms-marco-MiniLM-L-6-v2` · chunks 1000/150 chars · run 2026-12-16 14:56 UTC_
+_25 labelled questions · embeddings `BAAI/bge-small-en-v1.5` · reranker `Xenova/ms-marco-MiniLM-L-6-v2` · chunks 1000/150 chars · run 2026-12-16 16:09 UTC_
 <!-- EVAL:RETRIEVAL:END -->
 
 **Findings.** With 25 questions, one question moves hit rate by 4 points, so differences of a question or two are noise. On 2026-12-16 the key phrases of five questions (`r1`, `l3`, `c2`, `m1`, `m4`) were replaced: they repeated the question's own words ("RAG-Sequence", "inference latency", "GSM8K", "chain of thought", "attention weights"), so any chunk that echoed the question counted as relevant. With phrases found only in the answering passages, every mode keeps its hit rate, and MRR and multi-doc recall fall in every mode; the earlier results are in `evals/results/previous/retrieval_2026-10-04.json`.
 
-- **Fusion helps.** Vector and BM25 miss different questions. BM25 misses `t5`, whose top 5 are LoRA's AdamW hyperparameter tables (they share "optimizer" and "learning rate schedule" with the question), and `c1`, where chunks that repeat "chain-of-thought prompting" outrank its definition; vectors miss `r4` (updating RAG by swapping its index). RRF misses neither, so `hybrid` has the best hit rate (only `l5` is missed) and the best MRR of the four modes, with BM25 alone within 0.01 on MRR, at about the cost of a vector search. It is the default.
+- **Fusion helps.** Vector and BM25 miss different questions. BM25 misses `t5`, whose top 5 all come from LoRA's appendix on LoRA's own training: its hyperparameter table first, then passages on fine-tuning with AdamW and a linear learning-rate schedule (all five share "learning rate" and "schedule" with the question), and `c1`, where chunks that repeat "chain-of-thought prompting" outrank its definition; vectors miss `r4` (updating RAG by swapping its index). RRF misses neither, so `hybrid` has the best hit rate (only `l5` is missed) and the best MRR of the four modes, with BM25 alone within 0.01 on MRR, at about the cost of a vector search. It is the default.
 - **The default cross-encoder hurt ranking.** The MiniLM reranker lowered MRR from 0.751 to 0.665 and added about a second per query on CPU. It tends to prefer passages that repeat the question's words: for "Which optimizer and learning rate schedule were used to train the Transformer?" it ranked LoRA's hyperparameter table first and the Transformer's training section fourth. Its gain is multi-doc recall: it found the second paper for `m1` and `m2` but lost it for `m3`.
 - **Stronger rerankers.** `jina-reranker-v1-turbo-en` scored a slightly higher MRR than plain RRF (0.771 against 0.751), the net of 7 questions ranked higher and 5 lower, with the same hit rate and multi-doc recall, at over a second per query; `bge-reranker-base` missed `t5` and was the slowest. A gain that size is noise on 25 questions, so plain RRF stays the default and reranking stays opt-in.
 
 <!-- EVAL:RERANKERS:START -->
 | Reranker (`hybrid_rerank`) | Hit rate@5 | MRR@5 | Multi-doc source recall@5 | p50 latency |
 | --- | ---: | ---: | ---: | ---: |
-| `Xenova/ms-marco-MiniLM-L-6-v2` (default) | 96.0% | 0.665 | 75.0% | 934 ms |
-| `BAAI/bge-reranker-base` | 92.0% | 0.733 | 62.5% | 6641 ms |
-| `jinaai/jina-reranker-v1-turbo-en` | 96.0% | 0.771 | 62.5% | 1247 ms |
+| `Xenova/ms-marco-MiniLM-L-6-v2` (default) | 96.0% | 0.665 | 75.0% | 1026 ms |
+| `BAAI/bge-reranker-base` | 92.0% | 0.733 | 62.5% | 5934 ms |
+| `jinaai/jina-reranker-v1-turbo-en` | 96.0% | 0.771 | 62.5% | 1354 ms |
 
-_A separate run, 2026-12-16 14:21 UTC to 2026-12-16 14:26 UTC, scored with the same questions and key phrases as the table above. Latency varies between runs on the same machine: the default reranker's p50 was 934 ms here and 1251 ms in the table above._
+_A separate run, 2026-12-16 16:05 UTC to 2026-12-16 16:09 UTC, scored with the same questions and key phrases as the table above. Latency varies between runs on the same machine: the default reranker's p50 was 1026 ms here and 1017 ms in the table above._
 <!-- EVAL:RERANKERS:END -->
 
 - **BM25 stemming was tried and reverted** (2026-10-04, scored with the earlier key phrases; the stemmer wasn't kept, so it hasn't been re-run). Snowball stemming fixed word-form mismatches but cost exact-term precision: hybrid fell from 96% hit rate and 0.831 MRR to 92% and 0.787 ([evals/results/experiments/bm25_snowball_stemming.json](evals/results/experiments/bm25_snowball_stemming.json)).
 - **One question is missed by every setup**: how LoRA initialises A and B (`l5`). The answering passage shares none of the question's keywords: it says "initialization", not "initialized" (BM25 has no stemming), never says "LoRA" or "matrices", and pypdf glued "B" to the word before it ("forB"). The vector search ranks it far below the top 5.
 
-Raw results are in `evals/results/experiments/`; reproduce a reranker row with `RERANKER_MODEL=<model> python -m evals retrieval --modes hybrid_rerank --output evals/results/experiments/reranker_<name>.json`, then refresh the tables with `python -m evals retrieval --update-readme`.
+Per-question results, including each question's top 5 in every mode (source, page, a snippet, and whether it counted as relevant), are in `evals/results/retrieval.json` and the experiment files in `evals/results/experiments/`; reproduce a reranker row with `RERANKER_MODEL=<model> python -m evals retrieval --modes hybrid_rerank --output evals/results/experiments/reranker_<name>.json`, then refresh the tables with `python -m evals retrieval --update-readme`.
 
 **Answers** (uses the LLM): runs the full agent and scores each answer with an LLM judge for **correctness** against a reference answer (correct = 1, partially = 0.5), **faithfulness** (share of the answer's claims supported by the passages it cites), citation coverage, whether it **abstains** on unanswerable questions, and false abstentions. The ablation compares one retrieval round against the self-correcting two-round loop.
 

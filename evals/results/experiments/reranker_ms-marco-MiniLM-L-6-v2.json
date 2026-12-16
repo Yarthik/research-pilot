@@ -1,6 +1,6 @@
 {
   "meta": {
-    "date": "2026-12-16 14:21 UTC",
+    "date": "2026-12-16 16:05 UTC",
     "llm": "groq/openai/gpt-oss-120b",
     "embedding_model": "BAAI/bge-small-en-v1.5",
     "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2",
@@ -15,7 +15,7 @@
       "hit_rate@5": 0.96,
       "mrr@5": 0.6647,
       "multi_doc_source_recall@5": 0.75,
-      "latency_ms_p50": 934.0
+      "latency_ms_p50": 1025.9
     }
   },
   "never_found": [
@@ -26,227 +26,1027 @@
       {
         "id": "t1",
         "type": "single",
-        "latency_ms": 2308.3,
+        "latency_ms": 2274.7,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 5,
+            "snippet": "= 64. Due to the reduced dimension of each head, the total computational cost is similar to that of single-head\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 5,
+            "snippet": "output values. These are concatenated and once again projected, resulting in the final values, as depicted in Figure 2.\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 9,
+            "snippet": "4096 16 0.3 300K 4.33 26.4 213 development set, newstest2013. We used beam search as described in the previous section,\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 3,
+            "snippet": "Figure 1: The Transformer - model architecture. The Transformer follows this overall architecture using stacked\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "guarantees that we do not introduce any additional latency during inference compared to a fine-tuned model by\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "t2",
         "type": "single",
-        "latency_ms": 1311.2,
+        "latency_ms": 1357.6,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 8,
+            "snippet": "Even our base model surpasses all previously published models and ensembles, at a fraction of the training cost of any\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 1,
+            "snippet": "a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 8,
+            "snippet": "to the sums of the embeddings and the positional encodings in both the encoder and decoder stacks. For the base model,\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 8,
+            "snippet": "Table 2: The Transformer achieves better BLEU scores than previous state-of-the-art models on the English-to-German and\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 10,
+            "snippet": "For translation tasks, the Transformer can be trained significantly faster than architectures based on recurrent or\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "t3",
         "type": "single",
-        "latency_ms": 906.6,
+        "latency_ms": 1383.4,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 4,
+            "snippet": "values ofdk the two mechanisms perform similarly, additive attention outperforms dot product attention without scaling\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 4,
+            "snippet": "function on a set of queries simultaneously, packed together into a matrixQ. The keys and values are also packed\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 4,
+            "snippet": "Scaled Dot-Product Attention Multi-Head Attention Figure 2: (left) Scaled Dot-Product Attention. (right) Multi-Head\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 5,
+            "snippet": "case, the output of the previous layer in the encoder. Each position in the encoder can attend to all positions in the\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 1,
+            "snippet": "by applying it successfully to English constituency parsing both with large and limited training data. \u2217Equal\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "t4",
         "type": "single",
-        "latency_ms": 1059.6,
+        "latency_ms": 1025.9,
         "hit": 1.0,
         "reciprocal_rank": 0.3333333333333333,
         "first_relevant_rank": 3,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 5,
+            "snippet": "= 64. Due to the reduced dimension of each head, the total computational cost is similar to that of single-head\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 5,
+            "snippet": "network, which is applied to each position separately and identically. This consists of two linear transformations with\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 9,
+            "snippet": "beneficial. We further observe in rows (C) and (D) that, as expected, bigger models are better, and dropout is very\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 6,
+            "snippet": "we only train the bias vectors while freezing everything else. Contemporarily, this baseline has also been studied by\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 5,
+            "snippet": "case, the output of the previous layer in the encoder. Each position in the encoder can attend to all positions in the\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "t5",
         "type": "single",
-        "latency_ms": 1016.0,
+        "latency_ms": 1010.4,
         "hit": 1.0,
         "reciprocal_rank": 0.25,
         "first_relevant_rank": 4,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 21,
+            "snippet": "Hyperparameters Fine-Tune PreEmbed PreLayer BitFit Adapter H LoRA Optimizer AdamW Batch Size 128 # Epoch 2 Warmup\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 9,
+            "snippet": "We trained a 4-layer transformer withdmodel = 1024 on the Wall Street Journal (WSJ) portion of the Penn Treebank [25],\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "in a Transformer in Section 7.1. We leave the empirical investigation of adapting the MLP layers, LayerNorm layers, and\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 7,
+            "snippet": "with 8 NVIDIA P100 GPUs. For our base models using the hyperparameters described throughout the paper, each training\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 18,
+            "snippet": "hyperparameters used in our runs in Table 9. D.2 D EBERTA We again train using AdamW with a linear learning rate decay\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "r1",
         "type": "single",
-        "latency_ms": 2010.0,
+        "latency_ms": 1016.9,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 3,
+            "snippet": "by\u03b8 that generates a current token based on a context of the previousi\u2212 1 tokensy1:i\u22121, the original inputx and a\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 4,
+            "snippet": "minimize the negative marginal log-likelihood of each target,\u2211 j\u2212 logp(yj|xj) using stochastic gradient descent with\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 3,
+            "snippet": "for each target token and marginalize accordingly. This allows the generator to choose content from several documents\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 6,
+            "snippet": "generated answers from our models. Qualitatively, we find that RAG models hallucinate less and generate factually\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 8,
+            "snippet": "performance between them. We have the flexibility to adjust the number of retrieved documents at test time, which can\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "r2",
         "type": "single",
-        "latency_ms": 794.4,
+        "latency_ms": 793.8,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 2,
+            "snippet": "RAG models, which use the input sequencex to retrieve text documentsz and use them as additional context when\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 2,
+            "snippet": "index of Wikipedia, accessed with a pre-trained neural retriever. We combine these components in a probabilistic model\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 1,
+            "snippet": "models with a differentiable access mechanism to explicit non-parametric memory have so far been only investigated for\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 3,
+            "snippet": "by\u03b8 that generates a current token based on a context of the previousi\u2212 1 tokensy1:i\u22121, the original inputx and a\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 3,
+            "snippet": "it treats the retrieved document as a single latent variable that is marginalized to get the seq2seq probability p(y|x)\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "r3",
         "type": "single",
-        "latency_ms": 771.2,
+        "latency_ms": 758.3,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 4,
+            "snippet": "was not generated during beam search fromx,zi. This avoids the need to run additional forward passes once the candidate\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 7,
+            "snippet": "and retrieving its own evidence. We also analyze whether documents retrieved by RAG correspond to documents annotated\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 5,
+            "snippet": "(supports/refutes/not enough info) and the 2-way (supports/refutes) task studied in Thorne and Vlachos [57]. In both\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 8,
+            "snippet": "17.9 22.6 56.2 49.4 74.5 90.6RAG-Sequence 44.0 55.8 44.9 53.4 15.3 21.5 57.2 47.5 between these dates and use a\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 9,
+            "snippet": "dialog, where generators have been conditioned on retrieved text directly, albeit obtained via TF-IDF rather than\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "r4",
         "type": "single",
-        "latency_ms": 810.0,
+        "latency_ms": 809.9,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 9,
+            "snippet": "documents rather than related training pairs. This said, RAG techniques may work well in these settings, and could\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 7,
+            "snippet": "for word overlap-based retrieval. Differentiable retrieval improves results on all other tasks, especially for\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 1,
+            "snippet": "set the state of the art on three open domain QA tasks, outperforming parametric seq2seq models and task-specific\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 4,
+            "snippet": "minimize the negative marginal log-likelihood of each target,\u2211 j\u2212 logp(yj|xj) using stochastic gradient descent with\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 2,
+            "snippet": "memory which are trained from scratch for specific tasks, e.g. memory networks [ 64, 55], stackaugmented networks [25]\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "re1",
         "type": "single",
-        "latency_ms": 778.0,
+        "latency_ms": 743.3,
         "hit": 1.0,
         "reciprocal_rank": 0.3333333333333333,
         "first_relevant_rank": 3,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 3,
+            "snippet": "language models can generate chains of thought if demonstrations of chain-of-thought reasoning are provided in the\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 10,
+            "snippet": "Foundation. REPRODUCIBILITY STATEMENT Our main experiments are done on PaLM (Chowdhery et al., 2022), which is not an\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 1,
+            "snippet": "abilities for reasoning (e.g. chain-of-thought prompting) and acting (e.g. action plan generation) have primarily been\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 4,
+            "snippet": "Published as a conference paper at ICLR 2023 appear sparsely in the most relevant positions of a trajectory, so we let\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 24,
+            "snippet": "C Extended Related Work Chain-of-thought prompting is a general approach that is inspired by several prior directions:\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "re2",
         "type": "single",
-        "latency_ms": 848.9,
+        "latency_ms": 1323.5,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 3,
+            "snippet": "Published as a conference paper at ICLR 2023 We conduct empirical evaluations ofReAct and state-of-the-art baselines on\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 1,
+            "snippet": "making tasks and demonstrate its effectiveness over state-of-the-art baselines in addition to improved human\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 3,
+            "snippet": "from model\u2019s internal knowledge versus external environments, as well as inspect reasoning traces to understand the\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 7,
+            "snippet": "than $140\u201d) through web interactions (e.g. search \u201cnightstand drawers\u201d, choose buttons such as \u201ccolor:\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 8,
+            "snippet": "2) to be induced for different tasks. To demonstrate the differences between ReAct and IM, and to highlight the\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "re3",
         "type": "single",
-        "latency_ms": 935.2,
+        "latency_ms": 734.6,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 4,
+            "snippet": "3 K NOWLEDGE -I NTENSIVE REASONING TASKS We begin with knowledge-intensive reasoning tasks like multi-hop question\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 5,
+            "snippet": "to the other method based on the following heuristics: A) ReAct\u2192 CoT-SC: when ReAct fails to return an answer within\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 6,
+            "snippet": "and consistently outperform CoT-SC across different number of samples, reaching CoT-SC performance with 21 samples\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 3,
+            "snippet": "Published as a conference paper at ICLR 2023 We conduct empirical evaluations ofReAct and state-of-the-art baselines on\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 1,
+            "snippet": "making tasks and demonstrate its effectiveness over state-of-the-art baselines in addition to improved human\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "re4",
         "type": "single",
-        "latency_ms": 764.6,
+        "latency_ms": 1197.9,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 1,
+            "snippet": "making tasks and demonstrate its effectiveness over state-of-the-art baselines in addition to improved human\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 8,
+            "snippet": "+ RL) method additionally trained with 10,587 training instructions. Results ReAct outperforms Act on both ALFWorld\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 3,
+            "snippet": "Published as a conference paper at ICLR 2023 We conduct empirical evaluations ofReAct and state-of-the-art baselines on\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 8,
+            "snippet": "Published as a conference paper at ICLR 2023 Method Pick Clean Heat Cool Look Pick 2 All Act (best of 6) 88 42 74 67 72\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 8,
+            "snippet": "and Act can be found in Appendix D.2.1 and Appendix D.2.2. On Webshop, one-shot Act prompting already performs on par\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "l1",
         "type": "single",
-        "latency_ms": 934.0,
+        "latency_ms": 1116.4,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 1,
+            "snippet": "decomposition matrices into each layer of the Transformer architecture, greatly reducing the number of trainable\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "guarantees that we do not introduce any additional latency during inference compared to a fine-tuned model by\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 1,
+            "snippet": "LORA: L OW-R ANK ADAPTATION OF LARGE LANGUAGE MODELS Edward Hu\u2217 Yelong Shen\u2217 Phillip Wallis Zeyuan Allen-Zhu Yuanzhi Li\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 4,
+            "snippet": "& Hu, 2021). A Generalization of Full Fine-tuning. A more general form of fine-tuning allows the training of a subset\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 2,
+            "snippet": "often introduce inference latency (Houlsby et al., 2019; Rebuffi et al., 2017) by extending model depth or reduce the\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "l2",
         "type": "single",
-        "latency_ms": 4217.4,
+        "latency_ms": 947.0,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 1,
+            "snippet": "decomposition matrices into each layer of the Transformer architecture, greatly reducing the number of trainable\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "need the 350GB model during deployment; however, storing 100 adapted models only requires 350GB + 35MB * 100\u2248 354GB as\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 8,
+            "snippet": "for the three metrics. 5.5 S CALING UP TO GPT-3 175B As a final stress test for LoRA, we scale up to GPT-3 with 175\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 8,
+            "snippet": "Model&Method # Trainable WikiSQL MNLI-m SAMSum Parameters Acc. (%) Acc. (%) R1/R2/RL GPT-3 (FT) 175,255.8M 73.8 89.5\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "benefit is that we can switch between tasks while deployed at a much lower cost by only swapping the LoRA weights as\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "l3",
         "type": "single",
-        "latency_ms": 1162.3,
+        "latency_ms": 1684.6,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 2,
+            "snippet": "calculate the gradients or maintain the optimizer states for most parameters. Instead, we only optimize the injected,\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "guarantees that we do not introduce any additional latency during inference compared to a fine-tuned model by\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 1,
+            "snippet": "decomposition matrices into each layer of the Transformer architecture, greatly reducing the number of trainable\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "benefit is that we can switch between tasks while deployed at a much lower cost by only swapping the LoRA weights as\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 4,
+            "snippet": "& Hu, 2021). A Generalization of Full Fine-tuning. A more general form of fine-tuning allows the training of a subset\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "l4",
         "type": "single",
-        "latency_ms": 1844.4,
+        "latency_ms": 1621.4,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "guarantees that we do not introduce any additional latency during inference compared to a fine-tuned model by\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 6,
+            "snippet": "matrices in parallel to existing weight matrices. As mentioned in Section 4.2, we only apply LoRA toWq andWv in most\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 10,
+            "snippet": "to maximize downstream performance? 2) Is the \u201coptimal\u201d adaptation matrix \u2206W really rankdeficient? If so, what is a\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 10,
+            "snippet": "Note that putting all the parameters in \u2206Wq or \u2206Wk results in significantly lower performance, while adapting both Wq\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 4,
+            "snippet": "& Hu, 2021). A Generalization of Full Fine-tuning. A more general form of fine-tuning allows the training of a subset\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "l5",
         "type": "single",
-        "latency_ms": 1149.8,
+        "latency_ms": 1087.5,
         "hit": 0.0,
         "reciprocal_rank": 0.0,
         "first_relevant_rank": null,
-        "source_recall": 0.0
+        "source_recall": 0.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 6,
+            "snippet": "matrices in parallel to existing weight matrices. As mentioned in Section 4.2, we only apply LoRA toWq andWv in most\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 4,
+            "snippet": "& Hu, 2021). A Generalization of Full Fine-tuning. A more general form of fine-tuning allows the training of a subset\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 1,
+            "snippet": "decomposition matrices into each layer of the Transformer architecture, greatly reducing the number of trainable\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 24,
+            "snippet": "Hyperparameters Adaptation MNLI-100 MNLI-1k MNLI-10K MNLI-392K Optimizer - AdamW Warmup Tokens - 250,000 LR Schedule -\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 23,
+            "snippet": "different methods on subsets of MNLI using GPT-3 175B. MNLIn describes a subset with n training examples. We evaluate\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "c1",
         "type": "single",
-        "latency_ms": 770.2,
+        "latency_ms": 692.0,
         "hit": 1.0,
         "reciprocal_rank": 0.2,
         "first_relevant_rank": 5,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 22,
+            "snippet": "Table 4: Standard prompting versus chain of thought prompting on five commonsense reasoning benchmarks. Chain of\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 3,
+            "snippet": "2022, inter alia)). Chain-of-thought prompting has several attractive properties as an approach for facilitating\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 9,
+            "snippet": "8 Conclusions We have explored chain-of-thought prompting as a simple and broadly applicable method for enhancing\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 24,
+            "snippet": "C Extended Related Work Chain-of-thought prompting is a general approach that is inspired by several prior directions:\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 1,
+            "snippet": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models Jason Wei Xuezhi Wang Dale Schuurmans Maarten\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "c2",
         "type": "single",
-        "latency_ms": 1979.7,
+        "latency_ms": 1247.3,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 2,
+            "snippet": "1 Introduction Math Word Problems (GSM8K) 0 20 40 60 80 100 33 55 18 57 Solve rate (%) Finetuned GPT-3 175B Prior best\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 2,
+            "snippet": "and symbolic reasoning benchmarks, showing that chain-of-thought prompting outperforms standard prompting, sometimes to\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 1,
+            "snippet": "prompting improves performance on a range of arithmetic, commonsense, and symbolic reasoning tasks. The empirical gains\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 5,
+            "snippet": "subset of MAWPS which only requires a single step to solve, performance improvements were either negative or very small\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 3,
+            "snippet": "simple for humans, arithmetic reasoning is a task where language models often struggle (Hendrycks et al., 2021; Patel\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "c3",
         "type": "single",
-        "latency_ms": 747.2,
+        "latency_ms": 625.3,
         "hit": 1.0,
         "reciprocal_rank": 0.5,
         "first_relevant_rank": 2,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 6,
+            "snippet": "reason for the success of chainof-thought prompting, and that there appears to be utility from expressing intermediate\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 16,
+            "snippet": "A Frequently Asked Questions A.1 Why does increasing model scale improve chain-of-thought prompting? The finding that\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 4,
+            "snippet": "work shows chain-of-thought prompting can be improved by taking the majority final answer over many sampled generations\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 7,
+            "snippet": "set. For SayCan, we use six examples from the training set used in Ahn et al. (2022) and also manually composed chains\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 8,
+            "snippet": "symbols for these three tasks only arises at the scale of 100B model parameters. As for the OOD evaluations, standard\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "m1",
         "type": "multi",
-        "latency_ms": 767.5,
+        "latency_ms": 724.5,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 2,
+            "snippet": "Published as a conference paper at ICLR 2023 $QVZHU 7KRXJKW $QVZHU 7RXFK VRIWZDUH VRIWZDUH VRIWZDUH VRIWZDUH @ VRIWZDUH\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 28,
+            "snippet": "as constrained by the input length of 1024 tokens), we verify that the chain-of-thought prompting is robust to various\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 5,
+            "snippet": "subset of MAWPS which only requires a single step to solve, performance improvements were either negative or very small\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 22,
+            "snippet": "Table 4: Standard prompting versus chain of thought prompting on five commonsense reasoning benchmarks. Chain of\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2201.11903",
+            "page": 1,
+            "snippet": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models Jason Wei Xuezhi Wang Dale Schuurmans Maarten\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "m2",
         "type": "multi",
-        "latency_ms": 740.9,
+        "latency_ms": 1355.9,
         "hit": 1.0,
         "reciprocal_rank": 0.25,
         "first_relevant_rank": 4,
-        "source_recall": 1.0
+        "source_recall": 1.0,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 1,
+            "snippet": "LoRA with PyTorch models and provide our implementations and model checkpoints for RoBERTa, DeBERTa, and GPT-2\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 4,
+            "snippet": "& Hu, 2021). A Generalization of Full Fine-tuning. A more general form of fine-tuning allows the training of a subset\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 1,
+            "snippet": "set the state of the art on three open domain QA tasks, outperforming parametric seq2seq models and task-specific\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 1,
+            "snippet": "models with a differentiable access mechanism to explicit non-parametric memory have so far been only investigated for\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 1,
+            "snippet": "LORA: L OW-R ANK ADAPTATION OF LARGE LANGUAGE MODELS Edward Hu\u2217 Yelong Shen\u2217 Phillip Wallis Zeyuan Allen-Zhu Yuanzhi Li\u2026",
+            "relevant": true
+          }
+        ]
       },
       {
         "id": "m3",
         "type": "multi",
-        "latency_ms": 670.1,
+        "latency_ms": 927.1,
         "hit": 1.0,
         "reciprocal_rank": 0.25,
         "first_relevant_rank": 4,
-        "source_recall": 0.5
+        "source_recall": 0.5,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 10,
+            "snippet": "potential downsides: Wikipedia, or any potential external knowledge source, will probably never be entirely factual and\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 5,
+            "snippet": "MSMARCO as an open-domain abstractive QA task. MSMARCO has some questions that cannot be answered in a way that matches\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 10,
+            "snippet": "Broader Impact This work offers several positive societal benefits over previous work: the fact that it is more\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2210.03629",
+            "page": 4,
+            "snippet": "3 K NOWLEDGE -I NTENSIVE REASONING TASKS We begin with knowledge-intensive reasoning tasks like multi-hop question\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2005.11401",
+            "page": 7,
+            "snippet": "generations are more diverse than RAG-Token\u2019s, and both are significantly more diverse than BART without needing any\u2026",
+            "relevant": false
+          }
+        ]
       },
       {
         "id": "m4",
         "type": "multi",
-        "latency_ms": 949.1,
+        "latency_ms": 1133.2,
         "hit": 1.0,
         "reciprocal_rank": 1.0,
         "first_relevant_rank": 1,
-        "source_recall": 0.5
+        "source_recall": 0.5,
+        "top": [
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 5,
+            "snippet": "guarantees that we do not introduce any additional latency during inference compared to a fine-tuned model by\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 10,
+            "snippet": "to maximize downstream performance? 2) Is the \u201coptimal\u201d adaptation matrix \u2206W really rankdeficient? If so, what is a\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 10,
+            "snippet": "corresponds to r = 8 if we adapt one type of attention weights or r = 4 if we adapt two types, for all 96 layers. The\u2026",
+            "relevant": true
+          },
+          {
+            "source": "https://arxiv.org/pdf/1706.03762",
+            "page": 5,
+            "snippet": "= 64. Due to the reduced dimension of each head, the total computational cost is similar to that of single-head\u2026",
+            "relevant": false
+          },
+          {
+            "source": "https://arxiv.org/pdf/2106.09685",
+            "page": 2,
+            "snippet": "calculate the gradients or maintain the optimizer states for most parameters. Instead, we only optimize the injected,\u2026",
+            "relevant": false
+          }
+        ]
       }
     ]
   }
