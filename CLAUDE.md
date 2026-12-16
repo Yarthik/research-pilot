@@ -175,9 +175,8 @@ Stage 7 fixes, batch A: UI (2026-12-16, branch `polish-ui`; merged to main as 42
   so a snippet at a chunk's lower-case start gets "…" like the dialog (nothing cut).
 - The no-marker line's label is now "Based on" (batch B), not "Sources:", since the SOURCES heading sits right under it.
 
-Stage 7 fixes, batch B: hardening (2026-12-16, branch `hardening`, last commit d3e2a0a; pushed. The owner said it was
-merged, but on 2026-12-16 origin/main was still 421f163, so batch C was branched from `hardening`; record the merge
-commit here once it exists):
+Stage 7 fixes, batch B: hardening (2026-12-16, branch `hardening`, last commit d3e2a0a; merged to main as 37ba35f on
+2026-12-16; batch C was branched from `hardening` before that merge):
 - H3 (SSRF): `loaders.load_url` allows only http(s); `check_public_url` resolves the host (`resolve_host`,
   getaddrinfo) and refuses it unless EVERY address is public (`is_public_address`: private, loopback,
   link-local, reserved, multicast, unspecified, IPv4-mapped IPv6 all refused). Redirects are followed by hand,
@@ -229,7 +228,7 @@ commit here once it exists):
   7.1.0 pinned in requirements-dev.txt. L6: .dockerignore has .env, .env.* (not .env.example) and
   .streamlit/secrets.toml.
 
-Stage 7 fixes, batch C: README and evals (2026-12-16, branch `readme-evals` from `hardening`; pushed, not merged):
+Stage 7 fixes, batch C: README and evals (2026-12-16, branch `readme-evals` from `hardening`; merged to main as 8604eea on 2026-12-16):
 - M8 key phrases: r1, l3, c2, m1, m4 had phrases copied from the question; replaced (choices and reasons in the commit
   message, decided before re-running) with phrases found only in the answering chunks.
   `test_no_key_phrase_is_in_its_own_question` pins it. Retrieval re-run: hit rates unchanged, MRR / multi-doc recall
@@ -256,7 +255,7 @@ Stage 7 fixes, batch C: README and evals (2026-12-16, branch `readme-evals` from
   DEPLOY.md checklist updated to the current UI text. UI: no declined-question hint once a session or daily limit is
   reached (`render_result` checks `blocked`). Groq questions used: 2 (Quickstart, screenshot).
 
-**Tests:** 457 collected = 456 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `readme-evals`, 2026-12-16). Update when it changes.
+**Tests:** 457 collected = 456 fast (`-m "not slow"`) + 1 slow; ruff clean (main after both merges, 2026-12-16). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets
