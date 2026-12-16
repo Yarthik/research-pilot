@@ -3,16 +3,18 @@ import json
 import pytest
 
 from evals import metrics
-from evals.report import answers_table, retrieval_table, update_readme
+from evals.report import answers_notes, answers_table, reranker_table, results_line, retrieval_table, update_readme
 from evals.run import (
     DATASET,
     QuotaExhausted,
     is_rate_limit,
+    labels_fingerprint,
     load_dataset,
     rejudge_correctness,
     run_answers,
     run_retrieval,
     summarize_answers,
+    update_results_line,
 )
 
 
@@ -65,6 +67,14 @@ def test_dataset_is_valid():
     for r in rows:
         if r["type"] != "unanswerable":
             assert all(s.startswith("https://arxiv.org/pdf/") for s in r["sources"])
+
+
+def test_no_key_phrase_is_in_its_own_question():
+    # A key phrase copied from the question is matched by every chunk that repeats the question's words,
+    # so it would score keyword overlap rather than whether the answering passage was found.
+    for r in load_dataset(DATASET):
+        repeated = [k for k in r["keywords"] if metrics.contains_any(r["question"], [k])]
+        assert not repeated, f"{r['id']}: {repeated}"
 
 
 def test_dataset_sources_match_the_sample_file():
@@ -294,6 +304,115 @@ def test_summarize_answers_counts_errors_and_uncited_answers():
     s = summarize_answers(rows)
     assert s["errors"] == 1 and s["correctness"] == 0.0
     assert s["invalid_citation_rate"] == 1.0 and s["answers_with_citations"] == 0.0
+
+
+def _answer_row(rid, answer, cited, kind="single", abstained=False, seconds=1.0):
+    return {"id": rid, "type": kind, "answer": answer, "insufficient": abstained, "cited": cited,
+            "invalid_citations": [], "rounds": 1, "seconds": seconds, "abstained": abstained,
+            "correctness": {"verdict": "correct", "score": 1.0}, "faithfulness": {"score": 1.0}}  # fmt: skip
+
+
+def _run(rows, date="2026-12-14 10:48 UTC", rounds=1):
+    meta = {"date": date, "llm": "groq/m", "judge": "groq/j", "judge_prompt": 2, "max_rounds": rounds}
+    return {"meta": meta, "complete": True, "summary": summarize_answers(rows), "details": rows}
+
+
+def test_answers_table_drops_a_column_every_row_scores_100_on_and_states_it_below():
+    rows = [
+        _answer_row("a", "Inline [1].", [1], seconds=2.0),
+        _answer_row("b", "Listed only.", [2], seconds=4.0),
+        _answer_row("u", "The documents do not say.", [], kind="unanswerable", abstained=True, seconds=1.0),
+    ]
+    table = answers_table({"1 round": _run(rows), "2 rounds": _run(rows[:1] + rows[2:])})
+    assert "Answers with citations" not in table and "Latency" not in table.splitlines()[0]
+    assert "| 1 round | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% |" in table
+    assert "Latency p50 / p95: 1 round 2.0 s / 4.0 s · 2 rounds 1.0 s / 2.0 s." in table
+    assert "Every answer that didn't abstain cited at least one passage; some only through" in table
+    assert "1 round: 1 of 2 (`b`); 2 rounds: 0 of 1." in table
+
+    uncited = _run(rows + [_answer_row("c", "No sources.", [])])
+    table = answers_table({"1 round": uncited})
+    assert "| Answers with citations |" in table and "| 66.7% |" in table
+    assert "Answers that cited at least one passage: 1 round: 2 of 3;" in table
+
+
+def _rerank_run(model, mrr, ms, labels="abc", date="2026-12-16 14:07 UTC"):
+    summary = {"hit_rate@5": 0.96, "mrr@5": mrr, "multi_doc_source_recall@5": 0.75, "latency_ms_p50": ms}
+    meta = {"k": 5, "reranker_model": model, "labels": labels, "date": date}
+    return {"meta": meta, "summary": {"hybrid_rerank": summary}}
+
+
+def test_reranker_table_puts_the_default_first_and_captions_the_separate_run():
+    main = {"meta": {"k": 5, "labels": "abc"}, "summary": {"hybrid_rerank": {"latency_ms_p50": 1183.0}}}
+    runs = [_rerank_run("jina", 0.771, 1326.0, date="2026-12-16 14:08 UTC"), _rerank_run("minilm", 0.665, 940.0)]
+    table = reranker_table(runs, main, "minilm")
+    lines = table.splitlines()
+    assert lines[2] == "| `minilm` (default) | 96.0% | 0.665 | 75.0% | 940 ms |" and lines[3].startswith("| `jina` |")
+    assert "_A separate run, 2026-12-16 14:07 UTC to 2026-12-16 14:08 UTC, scored with" in table
+    assert "the same questions and key phrases as the table above" in table
+    assert "p50 was 940 ms here and 1183 ms in the table above" in table
+
+    stale = reranker_table([_rerank_run("minilm", 0.685, 1357.0, labels=None)], main, "minilm")
+    assert "key phrases that differ from the table above's" in stale
+
+
+def test_labels_fingerprint_changes_with_the_key_phrases():
+    changed = [{**DATA[0], "keywords": ["something else"]}] + DATA[1:]
+    assert labels_fingerprint(DATA) == labels_fingerprint(list(reversed(DATA)))
+    assert labels_fingerprint(DATA) != labels_fingerprint(changed)
+
+
+def test_answers_notes_says_when_every_answer_has_inline_markers():
+    rows = [_answer_row("a", "Inline [1].", [1]), _answer_row("b", "Ranges [2-3].", [2, 3])]
+    assert answers_notes({"x": _run(rows)}).endswith("cited at least one passage, with inline `[n]` markers.")
+
+
+def test_results_line_comes_from_the_saved_results(tmp_path):
+    retrieval = {"meta": {"k": 5}, "summary": {"hybrid": {"questions": 25, "hit_rate@5": 0.96}}}
+    rows = [_answer_row("a", "A [1].", [1]), _answer_row("b", "B [1].", [1])]
+    rows[1]["correctness"] = {"verdict": "partially_correct", "score": 0.5}
+    rows += [_answer_row(f"u{i}", "Not covered.", [], kind="unanswerable", abstained=True) for i in range(4)]
+    answers = _run(rows, rounds=2)
+    line = results_line(retrieval, answers)
+    assert "top 5 for 96% of 25 questions" in line and "over 6 questions (2 retrieval rounds" in line
+    assert "75% on correctness and 100% on faithfulness" in line and "declined all 4 questions" in line
+
+    (tmp_path / "retrieval.json").write_text(json.dumps(retrieval), encoding="utf-8")
+    (tmp_path / "answers_hybrid_2round.json").write_text(json.dumps(answers), encoding="utf-8")
+    readme = tmp_path / "README.md"
+    readme.write_text("top\n<!-- EVAL:RESULTS:START -->\nold\n<!-- EVAL:RESULTS:END -->\n", encoding="utf-8")
+    assert update_results_line(tmp_path, readme)
+    assert line in readme.read_text(encoding="utf-8")
+    answers["complete"] = False  # a run still in progress is not quoted at the top
+    (tmp_path / "answers_hybrid_2round.json").write_text(json.dumps(answers), encoding="utf-8")
+    assert not update_results_line(tmp_path, readme)
+
+
+def test_answer_eval_records_the_providers_token_usage(fake_llm):
+    from langchain_core.language_models.chat_models import BaseChatModel
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, ChatResult
+
+    class Metered(BaseChatModel):
+        @property
+        def _llm_type(self) -> str:
+            return "metered"
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            usage = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+            message = AIMessage("ok", usage_metadata=usage, response_metadata={"model_name": "agent-model"})
+            return ChatResult(generations=[ChatGeneration(message=message)])
+
+    def ask(question, mode=None, max_rounds=None):
+        Metered().invoke("plan")
+        Metered().invoke("answer")
+        return {"answer": "An answer.", "insufficient": False, "citations": [], "round": 1, "seconds": 0.1}
+
+    fake_llm.responses = {"CorrectnessVerdict": [{"verdict": "correct", "reason": "ok"}]}
+    result = run_answers(DATA, ask_fn=ask, judge=fake_llm)
+    assert result["details"][0]["tokens"]["agent"] == {"input": 200, "output": 40, "total": 240}
+    assert result["details"][0]["tokens"]["judge"] == {"input": 0, "output": 0, "total": 0}  # the fake reports none
+    assert result["meta"]["tokens"]["agent"] == {"input": 600, "output": 120, "total": 720}  # 3 questions
 
 
 def test_update_readme_replaces_only_the_marked_section(tmp_path):

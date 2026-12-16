@@ -10,7 +10,8 @@
       "mode": "hybrid",
       "max_rounds": 1,
       "judge": "groq/qwen/qwen3.8-27b",
-      "judge_prompt": 2
+      "judge_prompt": 2,
+      "tokens": {}
     },
     "complete": true,
     "summary": {
@@ -727,7 +728,8 @@
       "mode": "hybrid",
       "max_rounds": 2,
       "judge": "groq/qwen/qwen3.8-27b",
-      "judge_prompt": 2
+      "judge_prompt": 2,
+      "tokens": {}
     },
     "complete": true,
     "summary": {

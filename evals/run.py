@@ -11,6 +11,7 @@ python -m evals all --update-readme          # everything, and refresh the table
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import sys
@@ -105,7 +106,14 @@ def run_retrieval(dataset: list[dict], modes: list[str], k: int, retriever=None)
         }
         details[mode] = rows
     never_found = [row["id"] for i, row in enumerate(questions) if all(details[m][i]["hit"] == 0 for m in modes)]
-    return {"meta": {**_meta(), "k": k}, "summary": summary, "never_found": never_found, "details": details}
+    meta = {**_meta(), "k": k, "labels": labels_fingerprint(questions)}
+    return {"meta": meta, "summary": summary, "never_found": never_found, "details": details}
+
+
+def labels_fingerprint(questions: list[dict]) -> str:
+    """Short hash of what a retrieval run is scored against, so runs with different labels aren't compared."""
+    labels = sorted((row["id"], row["question"], row["sources"], row["keywords"]) for row in questions)
+    return hashlib.sha256(json.dumps(labels).encode("utf-8")).hexdigest()[:12]
 
 
 # --------------------------------------------------------------------------- answers
@@ -130,6 +138,42 @@ MINUTE_RETRIES = 2
 def _per_minute_limit(error: object) -> bool:
     """True for a rate limit the provider lifts within a minute (LLMRateLimitError with daily=False)."""
     return getattr(error, "daily", None) is False
+
+
+class _Usage:
+    """Token usage of every LangChain chat-model call made inside `with usage:` (the provider's own counts).
+
+    Uses langchain-core's usage callback, which reads each response's `usage_metadata`; a call that
+    fails before a response arrives reports nothing, so the totals are a lower bound on what was billed.
+    """
+
+    def __init__(self) -> None:
+        self.tokens = {"input": 0, "output": 0, "total": 0}
+
+    def __enter__(self):
+        from langchain_core.callbacks import get_usage_metadata_callback
+
+        self._context = get_usage_metadata_callback()
+        self._handler = self._context.__enter__()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._context.__exit__(*exc)
+        for usage in self._handler.usage_metadata.values():
+            self.tokens["input"] += usage.get("input_tokens", 0)
+            self.tokens["output"] += usage.get("output_tokens", 0)
+            self.tokens["total"] += usage.get("total_tokens", 0)
+
+
+def _token_totals(rows: list[dict]) -> dict:
+    """Sum of the per-question token usage, per role (agent, judge); rows from older runs have none."""
+    totals: dict = {}
+    for row in rows:
+        for role, usage in row.get("tokens", {}).items():
+            into = totals.setdefault(role, {"input": 0, "output": 0, "total": 0})
+            for key in into:
+                into[key] += usage.get(key, 0)
+    return totals
 
 
 def _load_checkpoint(path: Path | None, meta: dict) -> tuple[list[dict], str | None]:
@@ -194,7 +238,10 @@ def run_answers(
     def snapshot() -> dict:
         ordered = sorted(rows, key=lambda r: order[r["id"]])
         complete = len(rows) == len(dataset)
-        return {"meta": meta, "complete": complete, "summary": summarize_answers(ordered), "details": ordered}
+        # Token usage as the provider reported it, summed over the questions in this file (a resumed run
+        # included); results saved before December 2026 have none.
+        run_meta = {**meta, "tokens": _token_totals(ordered)}
+        return {"meta": run_meta, "complete": complete, "summary": summarize_answers(ordered), "details": ordered}
 
     def save() -> None:
         if checkpoint is not None:
@@ -220,8 +267,10 @@ def run_answers(
         if row["id"] in done:
             continue
         print(f"  [{index}/{len(dataset)}] {row['id']}: {row['question'][:70]}", flush=True)
+        agent_usage, judge_usage = _Usage(), _Usage()
         try:
-            result = patiently(lambda row=row: ask_fn(row["question"], mode=mode, max_rounds=max_rounds))
+            with agent_usage:
+                result = patiently(lambda row=row: ask_fn(row["question"], mode=mode, max_rounds=max_rounds))
         except Exception as exc:
             if is_rate_limit(exc):
                 raise stop(row, exc) from exc
@@ -249,24 +298,30 @@ def run_answers(
         else:
             record["abstained"] = metrics.declined(result["answer"], result["insufficient"], record["cited"])
             try:
-                record["correctness"] = patiently(
-                    lambda row=row, result=result: judge_correctness(
-                        judge, row["question"], row["reference"], result["answer"]
-                    )
-                )
-                if result["citations"]:
-                    record["faithfulness"] = patiently(
-                        lambda row=row, result=result: judge_faithfulness(
-                            judge, row["question"], result["answer"], result["citations"]
+                with judge_usage:
+                    record["correctness"] = patiently(
+                        lambda row=row, result=result: judge_correctness(
+                            judge, row["question"], row["reference"], result["answer"]
                         )
                     )
-                elif not record["abstained"]:
-                    record["faithfulness"] = {"score": 0.0, "claims": None, "unsupported": ["answer has no citations"]}
+                    if result["citations"]:
+                        record["faithfulness"] = patiently(
+                            lambda row=row, result=result: judge_faithfulness(
+                                judge, row["question"], result["answer"], result["citations"]
+                            )
+                        )
+                    elif not record["abstained"]:
+                        record["faithfulness"] = {
+                            "score": 0.0,
+                            "claims": None,
+                            "unsupported": ["answer has no citations"],
+                        }
             except Exception as exc:
                 if is_rate_limit(exc):
                     raise stop(row, exc) from exc
                 log.error("judge failed on %s: %s", row["id"], exc)
                 record["judge_error"] = str(exc)
+        record["tokens"] = {"agent": agent_usage.tokens, "judge": judge_usage.tokens}
         rows.append(record)
         save()
         if delay:
@@ -342,6 +397,39 @@ def summarize_answers(rows: list[dict]) -> dict:
     }
 
 
+def update_reranker_table(results: Path = RESULTS, readme=None) -> bool:
+    """Refresh the reranker comparison from results/experiments/reranker_*.json (no runs)."""
+    from .report import README, reranker_table
+
+    paths = sorted((results / "experiments").glob("reranker_*.json"))
+    main_path = results / "retrieval.json"
+    if not paths or not main_path.exists():
+        print("Reranker table skipped: no reranker experiments saved.")
+        return False
+    experiments = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
+    main = json.loads(main_path.read_text(encoding="utf-8"))
+    table = reranker_table(experiments, main, get_settings().reranker_model)
+    return update_readme("RERANKERS", table, readme or README)
+
+
+def update_results_line(results: Path = RESULTS, readme=None) -> bool:
+    """Refresh the one-line summary at the top of the README from the saved results of the default setup."""
+    from .report import README, results_line
+
+    settings = get_settings()
+    mode, rounds = settings.retrieval_mode, settings.max_retrieval_rounds
+    retrieval_path, answers_path = results / "retrieval.json", results / f"answers_{mode}_{rounds}round.json"
+    if not (retrieval_path.exists() and answers_path.exists()):
+        print(f"Results line skipped: needs {retrieval_path.name} and {answers_path.name}.")
+        return False
+    retrieval = json.loads(retrieval_path.read_text(encoding="utf-8"))
+    answers = json.loads(answers_path.read_text(encoding="utf-8"))
+    if mode not in retrieval["summary"] or not answers.get("complete"):
+        print("Results line skipped: the saved results don't cover the default setup completely.")
+        return False
+    return update_readme("RESULTS", results_line(retrieval, answers, mode), readme or README)
+
+
 # --------------------------------------------------------------------------- CLI
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m evals", description="ResearchPilot evaluation harness")
@@ -356,6 +444,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--delay", type=float, default=0.0, help="seconds to wait between questions (rate limits)")
     parser.add_argument("--no-ingest", action="store_true", help="fail instead of ingesting missing sources")
     parser.add_argument("--update-readme", action="store_true", help="write the result tables into README.md")
+    parser.add_argument(
+        "--output", type=Path, help="retrieval: save the JSON here (an experiment), not results/retrieval.json"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -367,14 +458,21 @@ def main(argv: list[str] | None = None) -> int:
             f"\nRetrieval eval: {sum(r['type'] != 'unanswerable' for r in dataset)} questions x {len(args.modes)} modes"
         )
         result = run_retrieval(dataset, args.modes, args.k)
-        _save("retrieval.json", result)
         table = retrieval_table(result)
-        (RESULTS / "retrieval.md").write_text(table, encoding="utf-8")
+        if args.output:  # an experiment: the main results and the README stay as they are
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+            print(f"\nSaved to {args.output}")
+        else:
+            _save("retrieval.json", result)
+            (RESULTS / "retrieval.md").write_text(table, encoding="utf-8")
         print("\n" + table)
         if result["never_found"]:
             print(f"Questions no mode found (check their keywords): {', '.join(result['never_found'])}")
-        if args.update_readme:
+        if args.update_readme and not args.output:
             update_readme("RETRIEVAL", table)
+            update_reranker_table()
+            update_results_line()
 
     if args.command == "rejudge":
         settings = get_settings()
@@ -414,6 +512,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n" + table)
         if args.update_readme:
             update_readme("ANSWERS", table)
+            update_results_line()
     return 0
 
 
