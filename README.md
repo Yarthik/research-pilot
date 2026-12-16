@@ -24,7 +24,7 @@
     <img src="docs/images/declined-dark.png" width="32%" alt="On a phone, the question What learning rate was used to train GPT-4? answered with: The provided sources do not contain any information about the learning rate used to train GPT-4. A hint below suggests asking about the papers in the library or attaching a file.">
   </picture>
 </p>
-<p align="center"><sub>Left to right: the answer cites its sources inline, each chip linking to a source card · tap a citation to read the full passage, with a link to that page of the PDF · when the papers don't cover a question, it says so instead of guessing.</sub></p>
+<p align="center">Left to right: the answer cites its sources inline, each chip linking to a source card · tap a citation to read the full passage, with a link to that page of the PDF · when the papers don't cover a question, it says so instead of guessing.</p>
 
 <!-- EVAL:RESULTS:START -->
 **Results** on the labelled set ([details](#evaluation)): `hybrid` retrieval puts a passage with the answer in the top 5 for 96% of 25 questions; over 29 questions (2 retrieval rounds, LLM-judged), answers score 94% on correctness and 96.5% on faithfulness to the cited passages, and the agent declined all 4 questions the papers don't answer.
