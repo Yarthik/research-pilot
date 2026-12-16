@@ -518,11 +518,18 @@ def source_anchor(prefix: str, number: int) -> str:
     return f"{prefix}-{number}"
 
 
+NBSP = " "
+
+
 def cite_chips(text: str, valid: set[int], prefix: str, titles: dict[int, str] | None = None) -> str:
     """Turn citation markers into chips linking to their source cards; copying still gives "[1]".
 
     The brackets and commas stay in the HTML, visually hidden, so selecting and copying the answer
     yields the original plain text. Numbers that aren't valid sources stay as they were.
+
+    Chip groups never split across lines: a run of adjacent groups ("[1][2]", "[1] [2]") shares one
+    nowrap wrapper (.rp-cites), and the space before the run becomes a no-break space, so the chips move
+    to the next line together with the word before them.
     """
     titles = titles or {}
 
@@ -536,22 +543,46 @@ def cite_chips(text: str, valid: set[int], prefix: str, titles: dict[int, str] |
             f"{html.escape(token.strip())}</a>"
         )
 
-    def replace(match: re.Match) -> str:
+    def group(match: re.Match) -> str | None:
+        """One group's chips (brackets and separators hidden), or None if it cites no valid source."""
         pieces = re.split(r"(\s*,\s*)", match.group(1))  # numbers or ranges, with the separators kept
         firsts = [int(re.search(r"\d+", piece).group()) for piece in pieces[::2]]
         if not any(number in valid for number in firsts):
-            return match.group(0)
-        out = ['<span class="rp-cites">', hidden("[")]
+            return None
+        out = [hidden("[")]
         for i, piece in enumerate(pieces):
             if i % 2:
                 out.append(hidden(piece))
             else:
                 number = firsts[i // 2]
                 out.append(chip(piece, number) if number in valid else html.escape(piece))
-        out += [hidden("]"), "</span>"]
+        out.append(hidden("]"))
         return "".join(out)
 
-    return _CITE_GROUP.sub(replace, text)
+    matches = list(_CITE_GROUP.finditer(text))
+    out, pos, i = [], 0, 0
+    while i < len(matches):
+        first = group(matches[i])
+        if first is None:
+            i += 1
+            continue
+        parts, end, i = [first], matches[i].end(), i + 1
+        start = matches[i - 1].start()
+        while i < len(matches):  # the run goes on while only spaces separate it from the next chip group
+            gap = text[end : matches[i].start()]
+            following = group(matches[i]) if not gap.strip(" \t") else None
+            if following is None:
+                break
+            parts += [gap, following]
+            end, i = matches[i].end(), i + 1
+        before = text[pos:start]
+        glued = before.rstrip(" \t")
+        if glued != before and not glued.endswith("\n"):  # glue the run to the word before it
+            before = glued + NBSP
+        out += [before, '<span class="rp-cites">', *parts, "</span>"]
+        pos = end
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def answer_html(answer: str, citations: list[dict], prefix: str) -> str:
@@ -587,11 +618,12 @@ def sources_line(numbers: list[int], prefix: str, titles: dict[int, str] | None 
 
     The model sometimes writes no [n] markers and the agent falls back to its listed sources, so the
     cards would have no chip pointing at them. "Based on", not "Sources:", as the SOURCES heading sits
-    right under it. Copying gives "Based on [1, 2, 3]".
+    right under it. Copying gives "Based on [1, 2, 3]" (a no-break space after "on": the chips never
+    go to a line of their own).
     """
     group = "[" + ", ".join(map(str, numbers)) + "]"
     chips = cite_chips(group, set(numbers), prefix, titles)
-    return f'<p class="rp-sources-line"><span class="rp-sources-label">Based on</span> {chips}</p>'
+    return f'<p class="rp-sources-line"><span class="rp-sources-label">Based on</span>{NBSP}{chips}</p>'
 
 
 # --------------------------------------------------------------------------- links in answers

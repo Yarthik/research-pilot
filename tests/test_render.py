@@ -145,8 +145,57 @@ def test_citations_become_chips_that_link_to_their_source_cards():
     assert out.count('class="rp-cite"') == 4
     assert 'href="#m3-1"' in out and 'href="#m3-2"' in out and 'title="Source 1: LoRA"' in out
     visible, copied = _visible_and_copy_text(out)
-    assert visible == "Frozen weights 12, see 12."  # chips only
-    assert copied == "Frozen weights [1][2], see [1, 2]."  # copying keeps the plain-text form
+    assert visible == "Frozen weights 12, see 12."  # chips only, glued to the word before them
+    assert copied == "Frozen weights [1][2], see [1, 2]."  # copying keeps the plain-text form
+
+
+def _chip_groups(html_text: str) -> list[list[str]]:
+    """For each .rp-cites wrapper, the chip numbers inside it, in order."""
+    import re
+
+    tokens = re.compile(r'<span class="rp-cites">|<span[^>]*>|</span>|<a class="rp-cite"[^>]*>([^<]*)</a>')
+    groups, depth, current = [], 0, []
+    for token in tokens.finditer(html_text):
+        text = token.group(0)
+        if text == '<span class="rp-cites">':
+            assert depth == 0, "wrappers must not nest"
+            depth, current = 1, []
+        elif text.startswith("<span"):
+            depth += 1 if depth else 0
+        elif text == "</span>":
+            if depth == 1:
+                groups.append(current)
+            depth = max(depth - 1, 0)
+        elif token.group(1) is not None:
+            assert depth >= 1, f"chip {token.group(1)} outside a .rp-cites wrapper"
+            current.append(token.group(1))
+    return groups
+
+
+def test_a_run_of_chip_groups_shares_one_nowrap_wrapper_glued_to_the_word_before():
+    from pathlib import Path
+
+    from render import NBSP, cite_chips
+
+    # The phone answer's ending: two adjacent groups used to split, [1] ending a line and [2] on the next.
+    out = cite_chips("and outputs the answer. [1][2]", {1, 2}, "m1")
+    assert _chip_groups(out) == [["1", "2"]]  # one wrapper holds both groups
+    assert out.startswith("and outputs the answer." + NBSP + '<span class="rp-cites">')  # glued to "answer."
+    assert _visible_and_copy_text(out)[1] == "and outputs the answer. [1][2]"  # copy text: "[1][2]"
+    # A space between groups stays inside the run; a comma or a word ends it.
+    assert _chip_groups(cite_chips("x [1] [2] y", {1, 2}, "m")) == [["1", "2"]]
+    assert _chip_groups(cite_chips("x [1], [2] and [1]", {1, 2}, "m")) == [["1"], ["2"], ["1"]]
+    assert _visible_and_copy_text(cite_chips("x [1] [2] y", {1, 2}, "m"))[1] == "x [1] [2] y"
+    # Each group keeps its own hidden brackets and separators: copying gives the text as written.
+    out = cite_chips("see [1, 2] and [3-4]", {1, 2, 3}, "m")
+    assert _chip_groups(out) == [["1", "2"], ["3-4"]]
+    assert _visible_and_copy_text(out)[1] == "see [1, 2] and [3-4]"
+    # Not glued at the start of a line, and a group that cites no source is left as written.
+    assert cite_chips("line\n[1] after", {1}, "m").startswith('line\n<span class="rp-cites">')
+    assert cite_chips("unknown [7]", {1}, "m") == "unknown [7]"
+    # The wrapper is what keeps a run on one line.
+    css = (Path(__file__).resolve().parent.parent / "app" / "styles.css").read_text(encoding="utf-8")
+    assert ".rp-cites { white-space: nowrap; }" in css
 
 
 def test_ranges_invalid_numbers_and_links_are_handled():
@@ -157,7 +206,7 @@ def test_ranges_invalid_numbers_and_links_are_handled():
     assert "unknown [7]" in out  # not a source: left as written
     assert 'href="#p-2"' in out and ">9</a>" not in out and "</span>9<span" in out  # 9 stays plain text
     assert "[1](https://x.org)" in out  # a Markdown link is not a citation
-    assert _visible_and_copy_text(out)[1] == "Range [1-3], unknown [7], mixed [2, 9], a link [1](https://x.org)."
+    assert _visible_and_copy_text(out)[1] == "Range [1-3], unknown [7], mixed [2, 9], a link [1](https://x.org)."
 
 
 def test_answer_html_keeps_maths_and_code_and_neutralises_html():
@@ -614,7 +663,9 @@ def test_an_answer_with_sources_but_no_markers_ends_with_a_sources_line():
     hrefs = [f'href="#m2-{n}" title="Source {n}: T{old}"' for n, old in ((1, 1), (2, 2), (3, 4))]
     assert all(h in line for h in hrefs) and line.index(hrefs[0]) < line.index(hrefs[1]) < line.index(hrefs[2])
     visible, copied = _visible_and_copy_text(line)
-    assert visible == "Based on 123" and copied == "Based on [1, 2, 3]"  # not "Sources:", right above SOURCES
+    # Not "Sources:", right above SOURCES; a no-break space glues the chips to "on", one wrapper keeps them together.
+    assert visible == "Based on 123" and copied == "Based on [1, 2, 3]"
+    assert _chip_groups(line) == [["1", "2", "3"]]
 
 
 def test_no_sources_line_when_the_answer_has_markers_or_no_citations():

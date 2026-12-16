@@ -15,7 +15,7 @@
     <td valign="top">
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/images/phone-answer-light.png">
-        <img src="docs/images/phone-answer-dark.png" width="240" alt="On a phone, the question What tool does ReAct use for knowledge-intensive tasks like HotpotQA, and which actions does it support? Under it: Searched 2 rounds, 10 passages, 6.8 s. The answer: ReAct uses a simple Wikipedia web API with three actions, search, lookup and finish, followed by citation chips 1 and 2, and below it two source cards, both ReAct page 4.">
+        <img src="docs/images/phone-answer-dark.png" width="240" alt="On a phone, the question What tool does ReAct use for knowledge-intensive tasks like HotpotQA, and which actions does it support? Under it: Searched 2 rounds, 11 passages, 23.9 s. The answer: ReAct uses a simple Wikipedia web API as its tool for HotpotQA, cited with chips 1 and 2, and it supports three actions, search, lookup and finish, cited with chip 2; below it two source cards, both ReAct page 4.">
       </picture>
       <br><sub>The answer cites its sources inline; each chip links to a source card.</sub>
     </td>
