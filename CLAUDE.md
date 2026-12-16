@@ -145,7 +145,36 @@ Review pass (2026-10-23, same branch `chat-context`; reviewed by the owner and m
   harness; phones and tablet as touch devices), `make_sheets.py`, the review file, a contact sheet, before/after
   sheets against the previous commit (a git worktree served on port 8605), WebKit and Firefox probes.
 
-**Tests:** 351 collected = 350 fast (`-m "not slow"`) + 1 slow; ruff clean (on main, 2026-12-15). Update when it changes.
+Stage 7 fixes, batch A: UI (2026-12-16, branch `polish-ui`; pushed for a preview deployment, not merged yet):
+- H1: display-only citation renumbering. `render.renumber_citations(answer, citations)` numbers cited sources
+  1..n by first appearance (markers: single, lists, ranges; code and all four maths delimiters untouched; a
+  marker that is already right is kept as written; sources only in `cited_sources` go last) and adds
+  `display_n` (`n` kept). `render_result` applies it, so history replay does too; chips, anchors, card labels,
+  card order and the dialog title use `render.shown_number`. Agent, API, trace, eval and the stored result
+  (and the follow-up history) keep the agent's numbers.
+- L7/N2: `render.SHARED_LIBRARY_NOTE` / `PRIVATE_FILES_NOTE` via `keep_together` (NBSP inside parts, U+2011 in
+  "read-only"): they wrap only after the "·". N1: `kept_note` drops the full stop after a name ending in "…".
+- N3: `render.mark_mid_sentence` puts "…" before a dialog passage that starts lower-case or with punctuation
+  (dialog only; card snippets are unchanged). L13: a declined answer keeps the model's sentence; under it,
+  `render.declined_hint` (a next step that depends on uploads / editable library; "papers" only while the
+  library is the sample corpus). L14: `file_chip_label` is Markdown (`*name* :gray[· 50 of 60 pages]`) and
+  the stylesheet ellipsizes only the name. L15: `render.library_line` under the subtitle: "In the library:
+  Attention Is All You Need, Chain-of-Thought, LoRA, ReAct and RAG". The sample papers are named by the
+  labels after their URLs in `data/sample_sources.txt` (`sample_labels()`, also used by the first-start
+  progress; the CLI ignores them); other documents by `render.list_name` (short name cut to whole words, never
+  a "…"); if the line passes 100 chars (two lines at 375 px, measured in Inter) the rest become "and N more".
+  Hyphens inside names are U+2011, so "Chain-of-Thought" never splits. N5: 8 px under the pinned "N questions left".
+- Verified with the fake-LLM harness (before = main in a git worktree on port 8612): header, toolbar, phone
+  sidebar button and desktop collapse/expand toggles have identical boxes and computed styles in every state.
+- Found on the preview, same branch: (1) the model sometimes writes no [n] markers and the agent falls back to
+  its listed sources (nodes.py, "no inline markers"), so cards had no chips (live on the LoRA README question;
+  re4/c2 at 1 round, re1/c2 at 2 rounds in the eval files). Display only: when `answer_html` turns no marker
+  into a chip (none outside code/maths, or only non-source numbers) and there are citations, it ends with
+  `render.sources_line`: a muted "Sources:" label then chips 1..n (copies as "Sources: [1, 2, 3]"). Agent,
+  prompts, API and eval unchanged. (2) Card snippets use `render.card_snippet` = `mark_mid_sentence(best_snippet(...))`,
+  so a snippet at a chunk's lower-case start gets "…" like the dialog (nothing cut).
+
+**Tests:** 370 collected = 369 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `polish-ui`, 2026-12-16). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets

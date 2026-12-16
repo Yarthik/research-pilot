@@ -418,14 +418,232 @@ def test_a_file_that_isnt_english_gets_a_notice():
 def test_file_chips_and_notices_say_how_much_of_a_long_file_was_indexed():
     from render import file_chip_label, kept_note
 
+    # The chip is Markdown: the name (italics, shortened by the stylesheet if need be) and the amount (kept whole).
     pages = {"title": "Annual report: 2025", "kept": {"unit": "pages", "kept": 50, "total": 160}}
-    assert file_chip_label(pages) == "Annual report · 50 of 160 pages"
+    assert file_chip_label(pages) == "*Annual report* :gray[· 50 of 160 pages]"
     assert kept_note(pages) == "Indexed the first 50 of 160 pages of Annual report."
     chars = {"title": "notes", "kept": {"unit": "characters", "kept": 400_000, "total": 612_345}}
-    assert file_chip_label(chars) == "notes · first 400k characters"
+    assert file_chip_label(chars) == "*notes* :gray[· first 400k characters]"
     assert kept_note(chars) == "Indexed the first 400,000 of 612,345 characters of notes."
     whole = {"title": "A very long file name that goes on and on.pdf", "kept": None}
     assert file_chip_label(whole) == "A very long file name that…" and kept_note(whole) is None
+    # A name already ending in "…" gets no full stop after it.
+    long = {"title": "Urban Beekeeping Field Notes 2026", "kept": {"unit": "pages", "kept": 50, "total": 60}}
+    assert kept_note(long) == "Indexed the first 50 of 60 pages of Urban Beekeeping Field Notes…"
+    assert file_chip_label(long) == "*Urban Beekeeping Field Notes…* :gray[· 50 of 60 pages]"
+    # Markdown in a file name stays literal.
+    odd = {"title": "draft_v2 *final*", "kept": {"unit": "pages", "kept": 50, "total": 99}}
+    assert file_chip_label(odd) == r"*draft\_v2 \*final\** :gray[· 50 of 99 pages]"
+
+
+def test_sidebar_notes_wrap_only_between_their_parts():
+    from render import NB_HYPHEN, NBSP, PRIVATE_FILES_NOTE, SHARED_LIBRARY_NOTE, keep_together
+
+    shared = f"Shared{NBSP}with{NBSP}every{NBSP}visitor{NBSP}· read{NB_HYPHEN}only"
+    private = f"Private{NBSP}to{NBSP}this{NBSP}tab{NBSP}· removed{NBSP}after{NBSP}an{NBSP}hour{NBSP}idle"
+    assert (shared, private) == (SHARED_LIBRARY_NOTE, PRIVATE_FILES_NOTE)
+    for note in (SHARED_LIBRARY_NOTE, PRIVATE_FILES_NOTE):
+        assert note.count(" ") == 1 and "-" not in note  # the one break opportunity is after the "·"
+    assert keep_together("one part") == f"one{NBSP}part"
+
+
+def test_library_line_names_the_papers_and_stays_short():
+    from render import NB_HYPHEN
+    from render import library_line as unbroken
+
+    def library_line(*args, **kwargs):  # compared with plain hyphens; inside names they don't break
+        line = unbroken(*args, **kwargs)
+        return line if line is None else line.replace(NB_HYPHEN, "-")
+
+    assert unbroken(["Chain-of-Thought", "LoRA"]) == f"In the library: Chain{NB_HYPHEN}of{NB_HYPHEN}Thought and LoRA"
+
+    titles = [
+        "Attention Is All You Need",
+        "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+        "LoRA: Low-Rank Adaptation of Large Language Models",
+        "ReAct: Synergizing Reasoning and Acting in Language Models",
+        "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+    ]
+    # The sample papers, by their labels in data/sample_sources.txt: all five, as written.
+    labels = ["Attention Is All You Need", "Chain-of-Thought", "LoRA", "ReAct", "RAG"]
+    assert library_line(labels) == "In the library: Attention Is All You Need, Chain-of-Thought, LoRA, ReAct and RAG"
+    # Other libraries, by title: short names cut to whole words, never with a "…".
+    assert library_line(titles[2:4]) == "In the library: LoRA and ReAct"
+    assert library_line(titles, limit=200) == (
+        "In the library: Attention Is All You Need, Chain-of-Thought Prompting, LoRA, ReAct and "
+        "Retrieval-Augmented Generation"
+    )
+    # Too long for two lines on a phone: the first few and a count.
+    assert library_line(titles) == (
+        "In the library: Attention Is All You Need, Chain-of-Thought Prompting, LoRA, ReAct and 1 more paper"
+    )
+    many = library_line([f"Quarterly report number {i}" for i in range(12)], noun="documents")
+    assert many == "In the library: Quarterly report number 0, Quarterly report number 1 and 10 more documents"
+    assert library_line([*titles[2:4], "A third paper"], limit=44) == "In the library: LoRA, ReAct and 1 more paper"
+    assert library_line([]) is None and library_line(["  "]) is None
+    assert library_line(["x" * 300]) == "In the library: " + "x" * 30  # one name always shows, however long
+    for line in (library_line(titles), library_line(titles, limit=200), library_line(["x" * 300]), many):
+        assert "…" not in line
+
+
+def test_declined_hint_is_a_next_step_that_fits_the_deployment():
+    from render import declined_hint
+
+    assert declined_hint(False, uploads=True, can_edit=False) == (
+        "Try a question about the papers in the library, or attach your own file."
+    )
+    assert declined_hint(False, uploads=False, can_edit=False) == "Try a question about the papers in the library."
+    assert declined_hint(False, uploads=False, can_edit=True, noun="documents") == (
+        "Try a question about the documents in the library, or add your own in the sidebar."
+    )
+    partial = declined_hint(True, uploads=True, can_edit=False)
+    assert partial.startswith("The documents answer only part of this question.") and "attach a file" in partial
+    assert declined_hint(True, uploads=False, can_edit=False) == "The documents answer only part of this question."
+
+
+def test_a_passage_that_starts_mid_sentence_begins_with_an_ellipsis():
+    from render import mark_mid_sentence
+
+    text = "models with a differentiable access mechanism. We explore a recipe."
+    assert mark_mid_sentence(text) == "…" + text  # nothing is cut
+    assert mark_mid_sentence(", and then the rest.") == "…, and then the rest."
+    assert mark_mid_sentence("  often introduce latency.") == "…often introduce latency."
+    for whole in ("We explore a recipe.", "LoRA freezes the weights.", "2019 was the year.", "", "# Heading"):
+        assert mark_mid_sentence(whole) == whole
+
+
+# --------------------------------------------------------------------------- display renumbering (H1)
+def _cites(*numbers: int) -> list[dict]:
+    return [{"n": n, "title": f"T{n}", "text": f"passage {n}"} for n in numbers]
+
+
+def _shown(citations: list[dict]) -> list[tuple[int, int]]:
+    return [(c["n"], c["display_n"]) for c in citations]
+
+
+def test_renumbering_follows_first_appearance():
+    from render import renumber_citations
+
+    text, cites = renumber_citations("Low rank [4]. RAG retrieves [1]. Baselines fail [2].", _cites(1, 2, 4))
+    assert text == "Low rank [1]. RAG retrieves [2]. Baselines fail [3]."
+    assert _shown(cites) == [(4, 1), (1, 2), (2, 3)]  # sorted by display number; n is kept
+
+
+def test_renumbering_repeats_lists_and_ranges():
+    from render import renumber_citations
+
+    text, cites = renumber_citations("A [3]. B [1, 3]. C [3]. D [1][2].", _cites(1, 2, 3))
+    assert text == "A [1]. B [1, 2]. C [1]. D [2][3]."
+    assert _shown(cites) == [(3, 1), (1, 2), (2, 3)]
+    text, _ = renumber_citations("A [5]. B [2-4]. C [1–3].", _cites(1, 2, 3, 4, 5))
+    assert text == "A [1]. B [2-4]. C [2, 3, 5]."  # 2-4 stays 2-4; 1-3 -> 5, 2, 3, written in order
+    text, _ = renumber_citations("A [6]. B [1-5].", _cites(1, 2, 3, 4, 5, 6))
+    assert text == "A [1]. B [2-6]."  # a run of three or more is a range
+    text, _ = renumber_citations("A [2]. B [1-2].", _cites(1, 2))
+    assert text == "A [1]. B [1, 2]."  # a run of two is a list
+
+
+def test_renumbering_leaves_code_and_maths_alone():
+    from render import renumber_citations
+
+    answer = (
+        "See [2]. Code `x[1]` and\n```\ny = a[1]\n```\nmaths $W_{[1]}$, \\(v[1]\\), \\[M[1]\\], $$B[1]$$. "
+        "Costs \\$5 and [1]."
+    )
+    text, cites = renumber_citations(answer, _cites(1, 2))
+    assert text == answer.replace("See [2]", "See [1]").replace("and [1].", "and [2].")
+    assert _shown(cites) == [(2, 1), (1, 2)]
+
+
+def test_renumbering_keeps_an_answer_that_is_already_in_order():
+    from render import renumber_citations
+
+    answer = "First [1]. Then [1,2] and [2 - 3]. Also [1]."
+    text, cites = renumber_citations(answer, _cites(1, 2, 3))
+    assert text == answer  # the model's own spacing and ranges are kept
+    assert _shown(cites) == [(1, 1), (2, 2), (3, 3)]
+
+
+def test_renumbering_puts_sources_only_in_cited_sources_last():
+    from render import renumber_citations
+
+    text, cites = renumber_citations("Only one marker [3].", _cites(1, 3, 5))
+    assert text == "Only one marker [1]."
+    assert _shown(cites) == [(3, 1), (1, 2), (5, 3)]  # never marked inline: after, in their own order
+    text, cites = renumber_citations("No markers at all.", _cites(2, 4))
+    assert text == "No markers at all." and _shown(cites) == [(2, 1), (4, 2)]
+
+
+def test_renumbering_leaves_numbers_that_are_not_sources_and_links():
+    from render import renumber_citations
+
+    text, _ = renumber_citations("A [2]. B [2, 9]. See [1](https://x.org) and [1].", _cites(1, 2))
+    assert text == "A [1]. B [1, 9]. See [1](https://x.org) and [2]."  # [9] isn't a source; a link isn't a marker
+    assert renumber_citations("Absurd [1-9999] and [2].", _cites(2))[0] == "Absurd [1-9999] and [1]."
+
+
+def test_renumbered_answer_chips_and_cards_use_the_display_numbers():
+    from render import answer_html, renumber_citations, source_button_label
+
+    text, cites = renumber_citations("Low rank [4]. RAG [1].", _cites(1, 4))
+    out = answer_html(text, cites, "m1")
+    assert out.index('href="#m1-1" title="Source 1: T4"') < out.index('href="#m1-2" title="Source 2: T1"')
+    assert source_button_label(cites[0], "snippet").startswith(":gray[1] **T4**")
+
+
+# --------------------------------------------------------------------------- "Sources:" line (no inline markers)
+def _sources_line(out: str) -> str | None:
+    import re
+
+    match = re.search(r'<p class="rp-sources-line">.*?</p>', out)
+    return match.group(0) if match else None
+
+
+def test_an_answer_with_sources_but_no_markers_ends_with_a_sources_line():
+    from render import answer_html, renumber_citations
+
+    text, cites = renumber_citations("LoRA freezes the weights and trains low-rank matrices.", _cites(4, 1, 2))
+    out = answer_html(text, cites, "m2")
+    line = _sources_line(out)
+    assert line and out.endswith(line) and out.count('class="rp-cite"') == 3  # every chip is in the line
+    hrefs = [f'href="#m2-{n}" title="Source {n}: T{old}"' for n, old in ((1, 1), (2, 2), (3, 4))]
+    assert all(h in line for h in hrefs) and line.index(hrefs[0]) < line.index(hrefs[1]) < line.index(hrefs[2])
+    visible, copied = _visible_and_copy_text(line)
+    assert visible == "Sources: 123" and copied == "Sources: [1, 2, 3]"
+
+
+def test_no_sources_line_when_the_answer_has_markers_or_no_citations():
+    from render import answer_html, renumber_citations
+
+    text, cites = renumber_citations("Low rank [4]. Frozen weights.", _cites(1, 4))
+    out = answer_html(text, cites, "m3")
+    assert _sources_line(out) is None and out.count('class="rp-cite"') == 1  # source 2 (old 1) has only its card
+    declined = "The documents don't cover this question."
+    assert _sources_line(answer_html(declined, [], "m4")) is None
+
+
+def test_markers_only_inside_code_or_maths_still_get_a_sources_line():
+    from render import answer_html, renumber_citations
+
+    for answer in ("Use `W[1]` here.", "The update is $W[1] + BA$.", "```\nx = a[1]\n```", "Shown as \\(v[1]\\)."):
+        text, cites = renumber_citations(answer, _cites(1))
+        out = answer_html(text, cites, "m5")
+        assert _sources_line(out) and out.count('class="rp-cite"') == 1, answer
+    # A marker that isn't one of the sources makes no chip either.
+    assert _sources_line(answer_html("See [7].", renumber_citations("See [7].", _cites(1))[1], "m6"))
+
+
+def test_card_snippets_that_start_mid_sentence_begin_with_an_ellipsis():
+    from render import card_snippet
+
+    lora = "decomposition matrices into each layer of the Transformer architecture, greatly reducing parameters."
+    assert card_snippet(lora, "low rank", limit=170) == "…" + lora  # nothing is cut
+    assert card_snippet("LoRA freezes the weights.", "weights", limit=170) == "LoRA freezes the weights."
+    long = "the end of a sentence. " + "Filler words go on and on. " * 20
+    snippet = card_snippet(long, "nothing matches", limit=170)
+    assert snippet.startswith("…the end of a sentence.") and snippet.endswith("…")
+    tail = card_snippet("Filler words go on and on. " * 20 + "Zebras migrate.", "zebras", limit=170)
+    assert tail.startswith("…") and not tail.startswith("……")  # already marked by best_snippet: one "…"
 
 
 def test_how_it_works_mentions_follow_ups_and_stopping_early():

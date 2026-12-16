@@ -17,7 +17,7 @@ from pathlib import Path
 
 import streamlit as st
 from render import (
-    best_snippet,
+    card_snippet,
     citing_sentences,
     describe_step,
     doc_list_html,
@@ -25,9 +25,11 @@ from render import (
     fix_small_caps,
     kept_note,
     language_note,
+    mark_mid_sentence,
     pdf_page_url,
     short_name,
     shorten_urls,
+    shown_number,
     source_anchor,
     source_button_label,
     streamlit_markdown,
@@ -63,6 +65,12 @@ def doc_list(items: list[tuple[str, str, str | None]], key: str) -> None:
 
 
 # --------------------------------------------------------------------------- empty state
+def library_line(text: str | None) -> None:
+    """The muted line under the subtitle that names the library's papers (nothing for an empty library)."""
+    if text:
+        st.markdown(f'<p class="rp-library-line">{html.escape(text)}</p>', unsafe_allow_html=True)
+
+
 def suggestions(examples: list[tuple[str, str]]) -> str | None:
     """Four compact, left-aligned suggestion rows. Returns the clicked question."""
     clicked = None
@@ -133,7 +141,7 @@ def steps_status(trace: list[dict], summary: str, prefix: str) -> None:
 def source_dialog(citation: dict) -> None:
     """The full passage of one source, titled with its number, with a link to the PDF page if there is one."""
 
-    @st.dialog(f"Source {citation['n']}", width="medium")
+    @st.dialog(f"Source {shown_number(citation)}", width="medium")
     def show() -> None:
         page = f" · p. {citation['page']}" if citation.get("page") else ""
         st.markdown(
@@ -142,7 +150,7 @@ def source_dialog(citation: dict) -> None:
             unsafe_allow_html=True,
         )
         with st.container(key="rp-passage"):
-            text = fix_small_caps(citation.get("text", ""), citation.get("title", ""))
+            text = mark_mid_sentence(fix_small_caps(citation.get("text", ""), citation.get("title", "")))
             st.markdown(streamlit_markdown(shorten_urls(text, markdown=True)))
         source = citation.get("source") or ""
         pdf = pdf_page_url(source, citation.get("page"))
@@ -161,19 +169,20 @@ def source_grid(citations: list[dict], answer: str, prefix: str) -> None:
 
     Each card is a single button that opens the full passage. An empty anchor before it is the
     target of the answer's citation chips, which scroll to the card and highlight it. Cards show a
-    short name (the full title is on hover and in the dialog).
+    short name (the full title is on hover and in the dialog). Numbers are the display numbers
+    (render.renumber_citations), and `answer` is the renumbered answer, so the two always agree.
     """
     if not citations:
         return
-    citations = sorted(citations, key=lambda c: c["n"])  # [1], [2], [3], whatever order retrieval found them
+    citations = sorted(citations, key=shown_number)  # [1], [2], [3], in the order the answer cites them
     section_label("Sources")
     with st.container(key=f"rp-sources-{prefix}"):
         for row in range(0, len(citations), 2):
             pair = citations[row : row + 2]
             for col, citation in zip(st.columns(2, gap="small"), pair, strict=False):  # odd count: one empty
-                number = citation["n"]
+                number = shown_number(citation)
                 text = fix_small_caps(citation.get("text", ""), citation.get("title", ""))
-                snippet = best_snippet(text, citing_sentences(answer, number), limit=CARD_SNIPPET_CHARS)
+                snippet = card_snippet(text, citing_sentences(answer, number), limit=CARD_SNIPPET_CHARS)
                 with col.container(key=f"rp-src-{prefix}-{number}"):
                     st.markdown(
                         f'<span class="rp-anchor" id="{source_anchor(prefix, number)}"></span>', unsafe_allow_html=True
