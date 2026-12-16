@@ -271,7 +271,30 @@ Final verification pass (2026-12-16, branch `deploy-note`; merged to main with -
 - Local index re-ingested (LoRA and ReAct titles title-cased; all 583 chunks byte-identical); Quickstart output in
   the README re-run (1 Groq question).
 
-**Tests:** 461 collected = 460 fast (`-m "not slow"`) + 1 slow; ruff clean (deploy-note, 2026-12-16). Update when it changes.
+README visuals (2026-12-16, branch `readme-visuals`): `docs/images/answer.png` replaced by a hero `demo.gif` (local app,
+real model, dark, 1440x900 @2x, the ReAct suggestion searching 2 rounds, a chip click ringing its card) and a 3-tile
+row of phone screens (375x812 @2x, light + dark via `<picture>`), in story order: the ReAct answer (retaken: frame
+starts at the question bubble, both cards complete above the message box), the source dialog (RAG p. 9, from a
+RAG-vs-LoRA session), the declined GPT-4 question. Gotchas: Chromium's screencast (Playwright video, CDP startScreencast, headless-shell and new headless alike)
+sends 1x frames at device scale 2, so the GIF is built from CDP `captureScreenshot` with `clip.scale=2` (~8.7 fps),
+re-timed to 15 fps without interpolation; preload `document.fonts` first, or the first code span reflows the answer
+when Source Code Pro arrives; the finished answer is preceded by ~0.3 s with the status collapsed and no body (skipped).
+Capture scripts and a FakeLLM harness of the real app stayed in the scratchpad.
+Chip groups never split (same branch): `render.cite_chips` puts a run of adjacent groups ("[1][2]", "[1] [2]") in
+one nowrap `.rp-cites` wrapper and turns the space before the run into a no-break space (`render.NBSP`); the
+"Based on" line is glued the same way. Each group keeps its hidden brackets, so copy text is unchanged (Chromium
+copies the NBSP as a plain space, checked with a real Ctrl+C). Checked on the harness with the phone tile's answer
+at 320-430 px, 375 and 1440, both themes; the phone answer tile was then retaken (ReAct, 2 rounds), and once more
+because that take's badge read 23.9 s (Groq was slow; README 2-round p95 is 10.0 s): the tile now shows 7.7 s.
+The hero GIF has the tiles' hairline and rounded corners (corners transparent, 1-bit), written by Pillow: ffmpeg's
+GIF encoder stores whole frames once the palette has a transparent colour (17 MB vs 454 KB). The tiles are a
+borderless centred <p> (3 x width=32%) with one caption line, no table (GitHub draws cell borders); the caption is
+plain paragraph text (no <sub>, which GitHub renders tiny). demo.gif was re-recorded on 2026-12-17 after the
+chip-group fix (the first try wrote no inline markers, only the "Based on" line; the second, 2 rounds, 7.1 s, chips
+[1][2] and [2], qualified): 11.47 s, 467 KB. In that take card 2 was drawn 1.45 s after the answer text, so those
+frames are skipped like the collapse blink (cut from the last live-steps frame to the complete answer).
+
+**Tests:** 462 collected = 461 fast (`-m "not slow"`) + 1 slow; ruff clean (readme-visuals, 2026-12-17). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets
