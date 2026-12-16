@@ -77,20 +77,20 @@ The first run downloads the local embedding model; the reranker model is downloa
 The `ask` command's output, as it ran on 2026-12-16 (the answer, sources and timings vary by run and model; `--trace` adds the agent's steps):
 
 ```
-LoRA reduces trainable parameters by freezing the original pretrained weights and inserting small, trainable low‑rank (rank‑decomposition) matrices into each Transformer layer. By only adapting these low‑rank matrices—typically applied to the attention weight matrices while leaving the larger MLP weights frozen—the number of parameters that need to be updated is far smaller than the full model size, achieving reductions on the order of 10,000× compared to full fine‑tuning [1][3][4].
+LoRA keeps the original pretrained weights fixed and inserts small trainable low‑rank (rank‑decomposition) matrices into each Transformer layer. By only updating these added low‑rank matrices—often just in the attention weights while freezing the MLP modules—it dramatically cuts the count of parameters that need gradient updates, achieving reductions on the order of 10,000× compared to full fine‑tuning [1][3][4].
 
 Sources:
-  [1] LORA: LOW-RANK ADAPTATION OF LARGE LANGUAGE MODELS, p. 1  <https://arxiv.org/pdf/2106.09685>
-  [3] LORA: LOW-RANK ADAPTATION OF LARGE LANGUAGE MODELS, p. 1  <https://arxiv.org/pdf/2106.09685>
-  [4] LORA: LOW-RANK ADAPTATION OF LARGE LANGUAGE MODELS, p. 5  <https://arxiv.org/pdf/2106.09685>
+  [1] LoRA: Low-Rank Adaptation of Large Language Models, p. 1  <https://arxiv.org/pdf/2106.09685>
+  [3] LoRA: Low-Rank Adaptation of Large Language Models, p. 1  <https://arxiv.org/pdf/2106.09685>
+  [4] LoRA: Low-Rank Adaptation of Large Language Models, p. 5  <https://arxiv.org/pdf/2106.09685>
 
 Trace:
-  plan: queries=['How does LoRA reduce the number of trainable parameters?'], needs_web=False, seconds=3.92
-  retrieve: round=1, mode=hybrid, queries=['How does LoRA reduce the number of trainable parameters?'], new_chunks=5, new_web_results=0, kept_new=5, evidence=5, seconds=2.47
-  grade: sufficient=True, verdict=sufficient, missing=, new_queries=[], seconds=0.77
-  generate: sources=5, cited=[1, 3, 4], seconds=1.24
+  plan: queries=['How does LoRA reduce the number of trainable parameters?'], needs_web=False, seconds=2.08
+  retrieve: round=1, mode=hybrid, queries=['How does LoRA reduce the number of trainable parameters?'], new_chunks=5, new_web_results=0, kept_new=5, evidence=5, seconds=2.06
+  grade: sufficient=True, verdict=sufficient, missing=, new_queries=[], seconds=0.7
+  generate: sources=5, cited=[1, 3, 4], seconds=1.57
 
-Total time: 10.96s
+Total time: 8.84s
 ```
 
 ### Web UI
