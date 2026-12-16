@@ -223,8 +223,96 @@ def test_run_answers_refuses_a_checkpoint_from_another_configuration(fake_llm, t
     fake_llm.responses = {"CorrectnessVerdict": [{"verdict": "correct", "reason": "ok"}]}
     checkpoint = tmp_path / "answers.json"
     run_answers(DATA[:1], ask_fn=_scripted_ask([]), judge=fake_llm, checkpoint=checkpoint, max_rounds=1)
-    with pytest.raises(SystemExit, match="different configuration"):
+    before = checkpoint.read_bytes()
+    with pytest.raises(SystemExit) as caught:
         run_answers(DATA[:1], ask_fn=_scripted_ask([]), judge=fake_llm, checkpoint=checkpoint, max_rounds=2)
+    message = str(caught.value)
+    assert "was made with other settings" in message and "pass --rounds 1" in message  # how to match it
+    assert "delete" not in message.lower() and checkpoint.read_bytes() == before
+
+
+SAVED_JUDGE = "groq/qwen/qwen3.8-27b"
+
+
+def _saved_compare_retry_runs(fake_llm, tmp_path, monkeypatch):
+    """Two complete saved runs (1 and 2 rounds) graded by SAVED_JUDGE, a dataset file, a README with the markers,
+    and `python -m evals` pointed at them; the agent and any judge model fail if they are ever called."""
+    from evals import judge as judge_module
+    from evals import report
+    from evals import run as run_module
+    from researchpilot.agent import graph
+
+    fake_llm.responses = {"CorrectnessVerdict": [{"verdict": "correct", "reason": "ok"}]}
+    for rounds in (1, 2):
+        path = tmp_path / f"answers_hybrid_{rounds}round.json"
+        run_answers(DATA, ask_fn=_scripted_ask([]), judge=fake_llm, checkpoint=path, mode="hybrid", max_rounds=rounds)
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        saved["meta"]["judge"] = SAVED_JUDGE
+        path.write_text(json.dumps(saved), encoding="utf-8")
+    dataset = tmp_path / "dataset.jsonl"
+    dataset.write_text("".join(json.dumps(row) + "\n" for row in DATA), encoding="utf-8")
+    readme = tmp_path / "README.md"
+    readme.write_text("<!-- EVAL:ANSWERS:START -->\nold\n<!-- EVAL:ANSWERS:END -->\n", encoding="utf-8")
+
+    made = []
+
+    class Unusable:
+        def __getattr__(self, name):
+            raise AssertionError("the judge model was used")
+
+    def never(*args, **kwargs):
+        raise AssertionError("the agent was called")
+
+    monkeypatch.setattr(judge_module.llm_module, "make_llm", lambda p, m, **kw: made.append(f"{p}/{m}") or Unusable())
+    monkeypatch.setattr(graph, "ask", never)
+    monkeypatch.setattr(run_module, "RESULTS", tmp_path)
+    monkeypatch.setattr(run_module, "ensure_corpus", lambda *a, **k: None)
+
+    def to_test_readme(section, table, *_):
+        return report.update_readme(section, table, readme)
+
+    monkeypatch.setattr(run_module, "update_readme", to_test_readme)
+    monkeypatch.setattr(report, "README", readme)
+    fake_llm.calls.clear()
+    return dataset, readme, made
+
+
+def test_compare_retry_without_judge_settings_uses_the_saved_judge_and_calls_no_llm(fake_llm, tmp_path, monkeypatch):
+    from evals.run import main
+
+    dataset, readme, made = _saved_compare_retry_runs(fake_llm, tmp_path, monkeypatch)
+    monkeypatch.delenv("JUDGE_PROVIDER", raising=False)
+    monkeypatch.delenv("JUDGE_MODEL", raising=False)
+    assert main(["answers", "--compare-retry", "--update-readme", "--dataset", str(dataset)]) == 0
+    assert made == [SAVED_JUDGE, SAVED_JUDGE]  # each run's own judge, never the agent's model
+    assert fake_llm.calls == []
+    table = readme.read_text(encoding="utf-8")
+    assert "| 2 rounds (self-correcting) |" in table and f"judge `{SAVED_JUDGE}`" in table
+
+
+def test_compare_retry_with_another_judge_in_the_env_stops_and_changes_nothing(fake_llm, tmp_path, monkeypatch):
+    from evals.run import main
+
+    dataset, readme, made = _saved_compare_retry_runs(fake_llm, tmp_path, monkeypatch)
+    files = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    monkeypatch.setenv("JUDGE_PROVIDER", "groq")
+    monkeypatch.setenv("JUDGE_MODEL", "openai/gpt-oss-120b")
+    with pytest.raises(SystemExit) as caught:
+        main(["answers", "--compare-retry", "--update-readme", "--dataset", str(dataset)])
+    message = str(caught.value)
+    assert SAVED_JUDGE in message and "groq/openai/gpt-oss-120b" in message  # both judges named
+    assert "JUDGE_PROVIDER=groq JUDGE_MODEL=qwen/qwen3.8-27b" in message  # and how to match the saved one
+    assert "delete" not in message.lower()
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == files  # nothing deleted, nothing rewritten
+    assert made == [] and fake_llm.calls == []
+
+
+def test_rejudge_uses_the_judge_the_file_was_graded_by(fake_llm, tmp_path, monkeypatch):
+    dataset, readme, made = _saved_compare_retry_runs(fake_llm, tmp_path, monkeypatch)
+    monkeypatch.delenv("JUDGE_PROVIDER", raising=False)
+    monkeypatch.delenv("JUDGE_MODEL", raising=False)
+    rejudge_correctness(tmp_path / "answers_hybrid_1round.json", DATA)  # every verdict is current: no calls
+    assert made == [SAVED_JUDGE]
 
 
 def test_resumed_run_keeps_its_date_and_table_shows_each_runs_date(fake_llm, tmp_path):
