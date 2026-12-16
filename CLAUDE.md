@@ -255,7 +255,23 @@ Stage 7 fixes, batch C: README and evals (2026-12-16, branch `readme-evals` from
   DEPLOY.md checklist updated to the current UI text. UI: no declined-question hint once a session or daily limit is
   reached (`render_result` checks `blocked`). Groq questions used: 2 (Quickstart, screenshot).
 
-**Tests:** 457 collected = 456 fast (`-m "not slow"`) + 1 slow; ruff clean (main after both merges, 2026-12-16). Update when it changes.
+Final verification pass (2026-12-16, branch `deploy-note`; merged to main with --no-ff, then `polish-ui`, `hardening`,
+`readme-evals` and `deploy-note` were deleted locally and on GitHub, each checked fully merged first):
+- Verified every Stage 7 review ID against the code and README (all fixed but L12, done here), the live app at
+  1280 and 375 px (one suggestion question: chips and cards both 1, 2, 3), and README numbers against the files.
+- DEPLOY.md checklist: reboot from *Manage app* after pushing changes to `app/` modules (a hot reload kept an old
+  `render.py` imported and the new page failed with an ImportError after the push that brought main to 08c83f4).
+- Evals: a saved run keeps its judge (`judge.get_judge(saved)`, `run._judge_for`), so `--compare-retry`, resuming and
+  `rejudge` need no JUDGE_* settings; settings naming another judge stop with both names; no message suggests
+  deleting a result file (`run._matching_setting` says which flag or variable matches).
+- Retrieval results save each question's top k per mode (`top`: source, page, snippet, relevant). Re-run with the
+  three reranker experiments: every per-question score identical, only latencies and dates changed. The t5 BM25
+  finding was reworded to what the saved top 5 shows (one hyperparameter table, then LoRA training prose); the
+  reranker's t5 finding (table first, Transformer training section fourth) is confirmed.
+- Local index re-ingested (LoRA and ReAct titles title-cased; all 583 chunks byte-identical); Quickstart output in
+  the README re-run (1 Groq question).
+
+**Tests:** 461 collected = 460 fast (`-m "not slow"`) + 1 slow; ruff clean (deploy-note, 2026-12-16). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets
@@ -265,9 +281,10 @@ push to `main`. The Hugging Face Docker Space (`scripts/deploy_hf_space.sh`) now
 stays optional, as do Docker Compose and any container host.
 
 **Open follow-ups:**
-1. Run the checklist at the end of `docs/DEPLOY.md` on the live app (the host's SQLite version, CPU
-   count and folder permissions were untested before deploying).
-2. Confirm the GitHub Actions run is green now that the repo is public.
+1. Partly done (2026-12-16): on the live app, the checklist's landing, suggestion-answer, read-only-library and
+   questions-left items pass, and the app indexes and answers, so the host's SQLite and storage folder work.
+   Still to check by hand: the private-upload item (attach a PDF, a second browser can't see it).
+2. Done: CI is green on the public repo on every push (latest checked: 08c83f4, 2026-12-16).
 3. `l5` (how LoRA initialises A and B) is never retrieved by any mode, so the agent honestly abstains. The
    passage exists (page 4), but pypdf glues maths letters to words ("forB") and BM25 has no stemming.
 4. BM25 has no stemming. Snowball stemming was tried and reverted (hybrid hit rate 96% -> 92%, lower MRR);
@@ -280,8 +297,10 @@ stays optional, as do Docker Compose and any container host.
 7. Done (2026-12-15): full answer eval re-run, README table and Findings refreshed. 1 round (2026-12-14) /
    2 rounds (2026-12-15): correctness 90% / 94%, fully correct 84% / 92%, faithfulness 96.3% / 96.5%,
    abstention 100%, false abstentions 4% (l5), retried 0% / 17.2% (re3, l5, c2, m2, u2). October's runs
-   are in `evals/results/previous/` (88% both). Retrieval eval identical per question. Always run with
-   `JUDGE_PROVIDER=groq JUDGE_MODEL=qwen/qwen3.8-27b` (without them the judge is the agent model).
+   are in `evals/results/previous/` (88% both). Retrieval eval identical per question. Start a NEW run with
+   `JUDGE_PROVIDER=groq JUDGE_MODEL=qwen/qwen3.8-27b` (without them a new run's judge is the agent model); a saved
+   run (resume, `--compare-retry`, `rejudge`) uses the judge in its file's meta, and settings naming another judge
+   stop the command without changing anything.
    Measured cost: ~75K agent tokens for 1 round, ~140K for 2, 40-60K judge tokens. qwen on Groq caps output
    at 1000 tokens/minute: the judge states max_tokens=1000 (`JUDGE_MAX_TOKENS`), the eval waits out
    per-minute limits (65 s, twice), and `llm._with_schema` falls back to JSON mode when qwen's reply fails
@@ -298,27 +317,32 @@ stays optional, as do Docker Compose and any container host.
 
 ## Status
 
-All code is written. It was developed in a sandbox with no access to PyPI, Hugging Face or arXiv,
-so these parts have NOT yet run against the real libraries and need verifying first:
+Current state (2026-12-16): complete, deployed and live.
 
-- LLM providers other than Groq (only initialised with dummy keys)
-- `docker compose up --build` locally: skipped by decision, since Docker Desktop can't run on the
-  owner's machine (Windows virtualization is disabled). CI builds the image and smoke-tests the API
-  container on every push, which stands in for this check.
-- The live demo on Streamlit Community Cloud (prepared in Stage 7, deployed by the owner on 2026-10-11;
-  the DEPLOY.md checklist hasn't been run on it yet). Hugging Face Docker Spaces now need a paid plan, so that path (Stage 6) is kept but is no longer the main one.
+- **Live demo** at https://research-pilot-yarthik.streamlit.app/ (Streamlit Community Cloud, deployed 2026-10-11,
+  redeploys on every push to `main`). Checked on 2026-12-16 at 1280 px and 375 px: the landing page, the library
+  line, "5 questions left", and one suggestion answered with chips and source cards in the same order.
+- **Runs on the real libraries and models**: Groq `openai/gpt-oss-120b` end to end (CLI, API, UI); ChromaDB,
+  FastEmbed embeddings and rerankers, and LangGraph streaming (slow test and evals); pinned in `requirements.txt`.
+- **Evaluations on real models**: retrieval eval (no LLM) last run 2026-12-16 with the answer-only key phrases,
+  reranker experiments the same day; answer eval on all 29 questions, 1 round on 2026-12-14 and 2 rounds on
+  2026-12-15 (agent `openai/gpt-oss-120b`, judge `qwen/qwen3.8-27b`); October's runs are in `evals/results/previous/`.
+- **Stage 7 whole-repo review**: done; every item fixed in batches A (UI), B (hardening) and C (README and evals),
+  merged on 2026-12-16 and verified in a final pass the same day (see the batch notes above).
+- **Tests**: see the **Tests** line above; CI is green on every push.
+- **Not run against their real services**: the LLM providers other than Groq (initialised with dummy keys only) and
+  `docker compose up --build` on the owner's machine (no virtualization; CI builds the image and smoke-tests the API
+  container instead). The Hugging Face Docker Space path (Stage 6) is kept but needs a paid plan.
 
-Already verified: pure-Python logic (chunking, BM25, RRF, citations, evidence selection, agent
-nodes, CLI, metrics). Requires Python 3.12+; tested on 3.12.4 (3.14 is untested): 350 fast tests
-(`pytest -m "not slow"`) and 1 slow test (`pytest -m slow`) pass, `ruff` is clean, and
-`requirements.txt` is pinned to the versions that ran. Verified against the real libraries in
-Stage 1: ChromaDB calls in `retrieval/vector_store.py`, FastEmbed embeddings and reranker (slow
-test, all four retrieval modes), the LangGraph `stream(..., stream_mode=["updates", "values"])`
-in `agent/graph.py` (run by the graph tests with a fake LLM), and `init_chat_model` +
-`with_structured_output` for all five providers (initialised with dummy keys, no network call).
+The notes below record how each stage was verified, in order. Python 3.12+ (tested on 3.12.4; 3.14 is untested).
+Stage 1 verified against the real libraries: ChromaDB calls in `retrieval/vector_store.py`, FastEmbed embeddings
+and reranker (slow test, all four retrieval modes), the LangGraph `stream(..., stream_mode=["updates", "values"])`
+in `agent/graph.py` (run by the graph tests with a fake LLM), and `init_chat_model` + `with_structured_output` for
+all five providers (initialised with dummy keys, no network call).
 
 Verified in Stage 2 with Groq `openai/gpt-oss-120b` (the old default `llama-3.3-70b-versatile` is
-no longer served): the five sample papers ingest with correct titles; `ask` returns cited answers
+no longer served): the five sample papers ingest with correct titles (LoRA and ReAct in ALL CAPS until
+`title_case_if_all_caps`, added after going live); `ask` returns cited answers
 from the right papers, retries when round 1 misses part of a question, and says when the documents
 don't cover a question. PDF text is NFKC-normalised (ligatures) and lines from fonts without a
 Unicode map are dropped; gpt-oss's `【1†L1-L4】` citation markers are rewritten to `[1]`.
@@ -383,9 +407,9 @@ promotes root-level string/int/float secrets to os.environ at server start but N
 public demo); the docs still tell the owner to quote every value. Also added: an old-system-SQLite
 guard for ChromaDB (swap in `pysqlite3` if installed, else a clear error), and a fallback to a temp
 folder when the index folder isn't writable. The friendly Groq-quota message was verified end to end
-by pointing the real Groq SDK at a local server that returns HTTP 429. Not verifiable from here: the
-Community Cloud host itself (its SQLite version, CPU count, folder permissions); `docs/DEPLOY.md` has
-the troubleshooting for each. Optional follow-up for a faster cold start: ship the sample corpus's
+by pointing the real Groq SDK at a local server that returns HTTP 429. Not verifiable from here at the
+time: the Community Cloud host itself (its SQLite version, CPU count, folder permissions); `docs/DEPLOY.md` has
+the troubleshooting for each. The app has run there since 2026-10-11, so the SQLite and storage paths work. Optional follow-up for a faster cold start: ship the sample corpus's
 chunks and vectors as a snapshot instead of downloading and embedding five PDFs on every wake-up.
 
 Private uploads (`researchpilot/retrieval/session.py`): each session's files live in their own in-memory
@@ -400,7 +424,7 @@ any page load plus a daemon thread every 5 min); embedding is serialised by a lo
 eval and all 232 exact rankings unchanged (u4, an unanswerable question, varies run to run in vector modes
 even on the old code: HNSW on an off-topic query); two concurrent sessions each adding a 5 MB PDF and asking
 peaked at 457 MB; live, session A answered from its private PDF while session B, at the same time, could
-not see it. arXiv is unreachable from Claude's sandbox, so test PDFs there are generated locally.
+not see it. arXiv was unreachable from Claude's sandbox at the time, so those test PDFs were generated locally.
 
 ## Commands
 
@@ -414,8 +438,8 @@ python -m researchpilot ask "How does LoRA reduce the number of trainable parame
 streamlit run app/streamlit_app.py
 uvicorn researchpilot.api.main:app --port 8000
 python -m evals retrieval --update-readme
-python -m evals answers --rounds 1 --delay 30          # then --rounds 2 (another day if quota is short)
-python -m evals answers --compare-retry --update-readme # combine the two saved runs, no LLM calls
+JUDGE_PROVIDER=groq JUDGE_MODEL=qwen/qwen3.8-27b python -m evals answers --rounds 1 --delay 30  # new run; then --rounds 2
+python -m evals answers --compare-retry --update-readme # combine the two saved runs (their own judge), no LLM calls
 docker compose up --build              # can't run on the owner's machine (no virtualization); CI covers it
 ```
 
