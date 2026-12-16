@@ -175,7 +175,9 @@ Stage 7 fixes, batch A: UI (2026-12-16, branch `polish-ui`; merged to main as 42
   so a snippet at a chunk's lower-case start gets "…" like the dialog (nothing cut).
 - The no-marker line's label is now "Based on" (batch B), not "Sources:", since the SOURCES heading sits right under it.
 
-Stage 7 fixes, batch B: hardening (2026-12-16, branch `hardening`; pushed, not merged yet):
+Stage 7 fixes, batch B: hardening (2026-12-16, branch `hardening`, last commit d3e2a0a; pushed. The owner said it was
+merged, but on 2026-12-16 origin/main was still 421f163, so batch C was branched from `hardening`; record the merge
+commit here once it exists):
 - H3 (SSRF): `loaders.load_url` allows only http(s); `check_public_url` resolves the host (`resolve_host`,
   getaddrinfo) and refuses it unless EVERY address is public (`is_public_address`: private, loopback,
   link-local, reserved, multicast, unspecified, IPv4-mapped IPv6 all refused). Redirects are followed by hand,
@@ -227,7 +229,34 @@ Stage 7 fixes, batch B: hardening (2026-12-16, branch `hardening`; pushed, not m
   7.1.0 pinned in requirements-dev.txt. L6: .dockerignore has .env, .env.* (not .env.example) and
   .streamlit/secrets.toml.
 
-**Tests:** 448 collected = 447 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `hardening`, 2026-12-16). Update when it changes.
+Stage 7 fixes, batch C: README and evals (2026-12-16, branch `readme-evals` from `hardening`; pushed, not merged):
+- M8 key phrases: r1, l3, c2, m1, m4 had phrases copied from the question; replaced (choices and reasons in the commit
+  message, decided before re-running) with phrases found only in the answering chunks.
+  `test_no_key_phrase_is_in_its_own_question` pins it. Retrieval re-run: hit rates unchanged, MRR / multi-doc recall
+  down in every mode (hybrid 0.831/75% -> 0.751/62.5%; MiniLM rerank 0.685/87.5% -> 0.665/75%). The October file is
+  `evals/results/previous/retrieval_2026-10-04.json`. Reranker experiments re-run with the new labels (models download
+  on first use): jina-turbo now edges RRF on MRR (0.771 vs 0.751, net of 7 up / 5 down), bge-base 0.733; the default
+  stays `hybrid`. The stemming experiment was not re-run (code never committed, stemmer not installed) and is labelled.
+  Findings corrected: BM25 does match t4 ("position"); its misses are t5 and c1. l5's chunk has none of the
+  question's BM25 tokens (lora, matrices, b, initialized).
+- Retrieval results carry `meta.labels` (`run.labels_fingerprint`); the reranker table (`report.reranker_table`,
+  README markers EVAL:RERANKERS) is generated from `evals/results/experiments/reranker_*.json` and says "same key
+  phrases" only if the fingerprints match. `python -m evals retrieval --output PATH` saves an experiment without
+  touching retrieval.json or the README. Run experiments with nothing else on the CPU: an AppTest run during the jina
+  run inflated its p50 from ~1.3 s to 2.1 s (it was re-run).
+- M2: the answers table drops "Answers with citations" when every row is 100%; latency moved out of the table into
+  `report.answers_notes` (p50/p95 per configuration + `citation_stats`: answers cited only through the model's source
+  list, no inline [n]: 1 round re4, c2; 2 rounds re1, c2). M1: `report.results_line` (README markers EVAL:RESULTS,
+  refreshed by either `--update-readme`; needs complete default-config results). M5: `docs/measurements.md` (memory,
+  cold start, token costs from the Groq dashboard, the m1-m4 judge cap, text-quality calibration); the answer eval now
+  saves per-question `tokens` {agent, judge} and `meta.tokens` via langchain-core's usage callback (`run._Usage`).
+- README: screenshot `docs/images/answer.png` (live app, Playwright 1280 wide, 2x, light, RAG-vs-LoRA suggestion,
+  177 KB; the app was asleep, so the script wakes it, then opens the app's frame URL `/~/+/`), real Quickstart output,
+  shorter Web UI / Design decisions, hardening bullet, DNS-rebinding and citation-check limitations, M3 wording.
+  DEPLOY.md checklist updated to the current UI text. UI: no declined-question hint once a session or daily limit is
+  reached (`render_result` checks `blocked`). Groq questions used: 2 (Quickstart, screenshot).
+
+**Tests:** 457 collected = 456 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `readme-evals`, 2026-12-16). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets
