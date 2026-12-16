@@ -271,6 +271,15 @@ Final verification pass (2026-12-16, branch `deploy-note`; merged to main with -
 - Local index re-ingested (LoRA and ReAct titles title-cased; all 583 chunks byte-identical); Quickstart output in
   the README re-run (1 Groq question).
 
+README visuals (2026-12-16, branch `readme-visuals`): `docs/images/answer.png` replaced by a hero `demo.gif` (local app,
+real model, dark, 1440x900 @2x, the ReAct suggestion searching 2 rounds, a chip click ringing its card) and a 3-tile
+row of phone screens (375x812 @2x, light + dark via `<picture>`): source dialog, RAG-vs-LoRA answer, declined GPT-4
+question. Gotchas: Chromium's screencast (Playwright video, CDP startScreencast, headless-shell and new headless alike)
+sends 1x frames at device scale 2, so the GIF is built from CDP `captureScreenshot` with `clip.scale=2` (~8.7 fps),
+re-timed to 15 fps without interpolation; preload `document.fonts` first, or the first code span reflows the answer
+when Source Code Pro arrives; the finished answer is preceded by ~0.3 s with the status collapsed and no body (skipped).
+Capture scripts and a FakeLLM harness of the real app stayed in the scratchpad.
+
 **Tests:** 461 collected = 460 fast (`-m "not slow"`) + 1 slow; ruff clean (deploy-note, 2026-12-16). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point

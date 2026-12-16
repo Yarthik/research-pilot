@@ -8,7 +8,33 @@
 
 **Live demo: [research-pilot-yarthik.streamlit.app](https://research-pilot-yarthik.streamlit.app/)** (if it has been asleep, waking it and loading the papers takes a few minutes)
 
-![ResearchPilot answering "How do RAG and LoRA differ in the way they adapt a pre-trained language model?": a collapsed one-line summary of the agent's search, an answer that contrasts RAG's non-parametric memory with LoRA's frozen weights and low-rank matrices, with numbered citation chips after each claim, and a Sources grid of four cards (two from the RAG paper, two from LoRA) with page numbers and the cited sentence.](docs/images/answer.png)
+![ResearchPilot in dark mode, with the sidebar showing the Hybrid search method and the five papers in the library. The "May search twice" suggestion is clicked: "What tool does ReAct use for knowledge-intensive tasks like HotpotQA, and which actions does it support?" The agent's steps stream in: planned 1 search, search round 1 found 5 passages, the check finds the supported actions missing and searches again, search round 2 found 6 more, then it writes the answer. The answer says ReAct uses a simple Wikipedia web API with three actions, search, lookup and finish, with citation chips 1 and 2; clicking chip 2 highlights the second source card, ReAct page 4.](docs/images/demo.gif)
+
+<table>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/source-dialog-light.png">
+        <img src="docs/images/source-dialog-dark.png" width="240" alt="On a phone, the Source 2 dialog: the title Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, page 9, the full cited passage, and an Open PDF at page 9 button.">
+      </picture>
+      <br><sub>Every citation opens its full passage, with a link to that page of the PDF.</sub>
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/phone-answer-light.png">
+        <img src="docs/images/phone-answer-dark.png" width="240" alt="On a phone, an answer comparing RAG and LoRA with citation chips 1 to 4 after the claims, and below it the Sources list starting with card 1, Retrieval-Augmented Generation, page 1.">
+      </picture>
+      <br><sub>On a phone: the same answer, citation chips and source cards.</sub>
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/declined-light.png">
+        <img src="docs/images/declined-dark.png" width="240" alt="On a phone, the question What learning rate was used to train GPT-4? answered with: The provided sources do not contain any information about the learning rate used to train GPT-4. A hint below suggests asking about the papers in the library or attaching a file.">
+      </picture>
+      <br><sub>Out of scope: it says the papers don't cover it instead of guessing.</sub>
+    </td>
+  </tr>
+</table>
 
 <!-- EVAL:RESULTS:START -->
 **Results** on the labelled set ([details](#evaluation)): `hybrid` retrieval puts a passage with the answer in the top 5 for 96% of 25 questions; over 29 questions (2 retrieval rounds, LLM-judged), answers score 94% on correctness and 96.5% on faithfulness to the cited passages, and the agent declined all 4 questions the papers don't answer.
