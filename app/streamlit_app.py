@@ -273,8 +273,10 @@ def missing_samples() -> list[str]:
 
 
 def sample_labels() -> dict[str, str]:
-    """URL -> short name, from the comments in data/sample_sources.txt ("<url>   LoRA")."""
+    """URL -> short label, from data/sample_sources.txt ("<url>   LoRA"); empty if the file is missing."""
     labels = {}
+    if not SAMPLE_FILE.exists():
+        return labels
     for line in SAMPLE_FILE.read_text(encoding="utf-8").splitlines():
         url, _, label = line.strip().partition(" ")
         if url.startswith("http") and label.strip():
@@ -444,7 +446,9 @@ if landing:
             st.markdown(ICON)
             st.title("ResearchPilot", anchor=False)
             st.markdown(SUBTITLE)
-            ui.library_line(library_line([display_title(s["title"], 200) for s in sources], noun=library_noun))
+            labels = sample_labels()  # the sample papers' short labels ("RAG"); other documents by title
+            names = [labels.get(s["source"]) or display_title(s["title"], 200) for s in sources]
+            ui.library_line(library_line(names, noun=library_noun))
         # The same order as the pinned composer: attached-file chips and their notices, composer, meta line.
         removed = ui.file_chips(my_docs) if my_docs else None
         ui.composer_notices()

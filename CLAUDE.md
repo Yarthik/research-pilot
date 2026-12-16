@@ -158,9 +158,12 @@ Stage 7 fixes, batch A: UI (2026-12-16, branch `polish-ui`; pushed for a preview
   (dialog only; card snippets are unchanged). L13: a declined answer keeps the model's sentence; under it,
   `render.declined_hint` (a next step that depends on uploads / editable library; "papers" only while the
   library is the sample corpus). L14: `file_chip_label` is Markdown (`*name* :gray[· 50 of 60 pages]`) and
-  the stylesheet ellipsizes only the name. L15: `render.library_line` under the subtitle (short names; the
-  longest lose words down to a 12-char stub, else "and N more"; <= 100 chars = two lines at 375 px, measured
-  in Inter). N5: 8 px under the pinned "N questions left".
+  the stylesheet ellipsizes only the name. L15: `render.library_line` under the subtitle: "In the library:
+  Attention Is All You Need, Chain-of-Thought, LoRA, ReAct and RAG". The sample papers are named by the
+  labels after their URLs in `data/sample_sources.txt` (`sample_labels()`, also used by the first-start
+  progress; the CLI ignores them); other documents by `render.list_name` (short name cut to whole words, never
+  a "…"); if the line passes 100 chars (two lines at 375 px, measured in Inter) the rest become "and N more".
+  Hyphens inside names are U+2011, so "Chain-of-Thought" never splits. N5: 8 px under the pinned "N questions left".
 - Verified with the fake-LLM harness (before = main in a git worktree on port 8612): header, toolbar, phone
   sidebar button and desktop collapse/expand toggles have identical boxes and computed styles in every state.
 

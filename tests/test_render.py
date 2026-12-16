@@ -448,7 +448,14 @@ def test_sidebar_notes_wrap_only_between_their_parts():
 
 
 def test_library_line_names_the_papers_and_stays_short():
-    from render import library_line
+    from render import NB_HYPHEN
+    from render import library_line as unbroken
+
+    def library_line(*args, **kwargs):  # compared with plain hyphens; inside names they don't break
+        line = unbroken(*args, **kwargs)
+        return line if line is None else line.replace(NB_HYPHEN, "-")
+
+    assert unbroken(["Chain-of-Thought", "LoRA"]) == f"In the library: Chain{NB_HYPHEN}of{NB_HYPHEN}Thought and LoRA"
 
     titles = [
         "Attention Is All You Need",
@@ -457,21 +464,26 @@ def test_library_line_names_the_papers_and_stays_short():
         "ReAct: Synergizing Reasoning and Acting in Language Models",
         "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
     ]
-    # The sample papers: all five named in two lines on a phone; the longest short names lose a word.
-    assert library_line(titles) == (
-        "In the library: Attention Is All You Need, Chain-of-Thought…, LoRA, ReAct and Retrieval-Augmented…"
-    )
+    # The sample papers, by their labels in data/sample_sources.txt: all five, as written.
+    labels = ["Attention Is All You Need", "Chain-of-Thought", "LoRA", "ReAct", "RAG"]
+    assert library_line(labels) == "In the library: Attention Is All You Need, Chain-of-Thought, LoRA, ReAct and RAG"
+    # Other libraries, by title: short names cut to whole words, never with a "…".
     assert library_line(titles[2:4]) == "In the library: LoRA and ReAct"
     assert library_line(titles, limit=200) == (
-        "In the library: Attention Is All You Need, Chain-of-Thought Prompting…, LoRA, ReAct and "
-        "Retrieval-Augmented Generation…"
-    )  # room enough: the short names as the sidebar shows them
-    # Too many to name: the first few, whole, and a count; names aren't cut to stubs like "Quarterly…".
+        "In the library: Attention Is All You Need, Chain-of-Thought Prompting, LoRA, ReAct and "
+        "Retrieval-Augmented Generation"
+    )
+    # Too long for two lines on a phone: the first few and a count.
+    assert library_line(titles) == (
+        "In the library: Attention Is All You Need, Chain-of-Thought Prompting, LoRA, ReAct and 1 more paper"
+    )
     many = library_line([f"Quarterly report number {i}" for i in range(12)], noun="documents")
     assert many == "In the library: Quarterly report number 0, Quarterly report number 1 and 10 more documents"
     assert library_line([*titles[2:4], "A third paper"], limit=44) == "In the library: LoRA, ReAct and 1 more paper"
     assert library_line([]) is None and library_line(["  "]) is None
-    assert library_line(["x" * 300]).startswith("In the library: ")  # one name always shows, however long
+    assert library_line(["x" * 300]) == "In the library: " + "x" * 30  # one name always shows, however long
+    for line in (library_line(titles), library_line(titles, limit=200), library_line(["x" * 300]), many):
+        assert "…" not in line
 
 
 def test_declined_hint_is_a_next_step_that_fits_the_deployment():

@@ -192,9 +192,19 @@ def test_demo_mode_suggests_the_papers_topics_and_shows_clean_linked_titles(retr
     assert "LORA: LOW-RANK" not in links
     assert SHARED_NOTE in [c.value for c in at.sidebar.caption]
     assert not at.sidebar.expander  # nothing to manage in a read-only demo
-    # The landing page names the library's papers under the subtitle ("papers": it is the sample corpus).
-    (line,) = [m.value for m in at.markdown if 'class="rp-library-line"' in m.value]
-    assert "In the library: " in line and "LoRA" in line and "LORA" not in line
+    # The landing page names the library's papers under the subtitle, by their labels in sample_sources.txt
+    # ("RAG", not the title "Paper 1").
+    (line,) = [m.value.replace("‑", "-") for m in at.markdown if 'class="rp-library-line"' in m.value]
+    labels = {
+        "1706.03762": "Attention Is All You Need",
+        "2005.11401": "RAG",
+        "2210.03629": "ReAct",
+        "2106.09685": "LoRA",
+        "2201.11903": "Chain-of-Thought",
+    }
+    for url in samples:
+        assert labels[url.rsplit("/", 1)[-1]] in line
+    assert "In the library: " in line and "Paper" not in line and "LORA" not in line and "…" not in line
 
 
 def test_read_only_mode_with_other_documents_has_a_generic_placeholder(loaded_retriever, monkeypatch):

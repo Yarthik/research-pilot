@@ -258,20 +258,21 @@ def file_chip_label(doc: dict) -> str:
 LIBRARY_LINE_CHARS = 100  # two lines of 13 px Inter in a 375 px wide phone's column (measured: 101 chars fit)
 
 
-def _drop_last_word(name: str) -> str | None:
-    """ "Retrieval-Augmented Generation…" -> "Retrieval-Augmented…"; None for a single word."""
-    words = name.rstrip("…").split()
-    return " ".join(words[:-1]).rstrip(" ,;:-–—") + "…" if len(words) > 1 else None
+def list_name(name: str) -> str:
+    """A name for a list: a short label stays as it is; a title becomes its short name, cut to whole words
+    without a "…" (in a list, an ellipsis reads as a truncation bug)."""
+    return short_name(name).removesuffix("…").rstrip(" ,;:-–—")
 
 
-def library_line(titles: list[str], noun: str = "papers", limit: int = LIBRARY_LINE_CHARS) -> str | None:
-    """The landing page's line naming the library: "In the library: A, B, C and D" (short names).
+def library_line(names: list[str], noun: str = "papers", limit: int = LIBRARY_LINE_CHARS) -> str | None:
+    """The landing page's line naming the library: "In the library: A, B, C and D".
 
-    To stay within `limit` characters (one or two lines on a phone), the longest names lose words
-    first ("Chain-of-Thought…"); if that isn't enough, the last names are counted instead ("and 3
-    more papers"). None for an empty library.
+    `names` are short labels where there are any (the sample papers': data/sample_sources.txt), else
+    titles, which `list_name` shortens. If they don't fit in `limit` characters (one or two lines on
+    a phone), the last ones are counted instead ("and 3 more papers"). Hyphens inside a name don't
+    break ("Chain-of-" / "Thought" read as two names). None for an empty library.
     """
-    names = [short_name(t) for t in titles if (t or "").strip()]
+    names = [list_name(n).replace("-", NB_HYPHEN) for n in names if (n or "").strip()]
     if not names:
         return None
 
@@ -280,17 +281,7 @@ def library_line(titles: list[str], noun: str = "papers", limit: int = LIBRARY_L
         listed = items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
         return f"In the library: {listed}"
 
-    shortened = list(names)
-    while len(line(shortened, 0)) > limit:
-        # Only down to a recognisable stub ("Chain-of-Thought…", not "Quarterly…").
-        cuttable = [i for i, name in enumerate(shortened) if len(_drop_last_word(name) or "") >= 12]
-        if not cuttable:
-            break
-        longest = max(cuttable, key=lambda i: len(shortened[i]))
-        shortened[longest] = _drop_last_word(shortened[longest])
-    if len(line(shortened, 0)) <= limit:
-        return line(shortened, 0)
-    for count in range(len(names), 0, -1):  # too many to name: the first few, as they are, and a count
+    for count in range(len(names), 0, -1):  # too many to name: the first few and a count
         text = line(names[:count], len(names) - count)
         if len(text) <= limit or count == 1:
             return text
