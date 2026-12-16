@@ -14,24 +14,24 @@
   <tr>
     <td valign="top">
       <picture>
-        <source media="(prefers-color-scheme: light)" srcset="docs/images/source-dialog-light.png">
-        <img src="docs/images/source-dialog-dark.png" width="240" alt="On a phone, the Source 2 dialog: the title Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, page 9, the full cited passage, and an Open PDF at page 9 button.">
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/phone-answer-light.png">
+        <img src="docs/images/phone-answer-dark.png" width="240" alt="On a phone, the question What tool does ReAct use for knowledge-intensive tasks like HotpotQA, and which actions does it support? Under it: Searched 2 rounds, 10 passages, 6.8 s. The answer: ReAct uses a simple Wikipedia web API with three actions, search, lookup and finish, followed by citation chips 1 and 2, and below it two source cards, both ReAct page 4.">
       </picture>
-      <br><sub>Every citation opens its full passage, with a link to that page of the PDF.</sub>
+      <br><sub>The answer cites its sources inline; each chip links to a source card.</sub>
     </td>
     <td valign="top">
       <picture>
-        <source media="(prefers-color-scheme: light)" srcset="docs/images/phone-answer-light.png">
-        <img src="docs/images/phone-answer-dark.png" width="240" alt="On a phone, an answer comparing RAG and LoRA with citation chips 1 to 4 after the claims, and below it the Sources list starting with card 1, Retrieval-Augmented Generation, page 1.">
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/source-dialog-light.png">
+        <img src="docs/images/source-dialog-dark.png" width="240" alt="On a phone, the Source 2 dialog: the title Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, page 9, the full cited passage, and an Open PDF at page 9 button.">
       </picture>
-      <br><sub>On a phone: the same answer, citation chips and source cards.</sub>
+      <br><sub>Tap a citation to read the full passage, with a link to that page of the PDF.</sub>
     </td>
     <td valign="top">
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/images/declined-light.png">
         <img src="docs/images/declined-dark.png" width="240" alt="On a phone, the question What learning rate was used to train GPT-4? answered with: The provided sources do not contain any information about the learning rate used to train GPT-4. A hint below suggests asking about the papers in the library or attaching a file.">
       </picture>
-      <br><sub>Out of scope: it says the papers don't cover it instead of guessing.</sub>
+      <br><sub>When the papers don't cover a question, it says so instead of guessing.</sub>
     </td>
   </tr>
 </table>

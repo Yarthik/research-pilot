@@ -273,8 +273,9 @@ Final verification pass (2026-12-16, branch `deploy-note`; merged to main with -
 
 README visuals (2026-12-16, branch `readme-visuals`): `docs/images/answer.png` replaced by a hero `demo.gif` (local app,
 real model, dark, 1440x900 @2x, the ReAct suggestion searching 2 rounds, a chip click ringing its card) and a 3-tile
-row of phone screens (375x812 @2x, light + dark via `<picture>`): source dialog, RAG-vs-LoRA answer, declined GPT-4
-question. Gotchas: Chromium's screencast (Playwright video, CDP startScreencast, headless-shell and new headless alike)
+row of phone screens (375x812 @2x, light + dark via `<picture>`), in story order: the ReAct answer (retaken: frame
+starts at the question bubble, both cards complete above the message box), the source dialog (RAG p. 9, from a
+RAG-vs-LoRA session), the declined GPT-4 question. Gotchas: Chromium's screencast (Playwright video, CDP startScreencast, headless-shell and new headless alike)
 sends 1x frames at device scale 2, so the GIF is built from CDP `captureScreenshot` with `clip.scale=2` (~8.7 fps),
 re-timed to 15 fps without interpolation; preload `document.fonts` first, or the first code span reflows the answer
 when Source Code Pro arrives; the finished answer is preceded by ~0.3 s with the status collapsed and no body (skipped).
