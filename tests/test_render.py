@@ -591,6 +591,61 @@ def test_renumbered_answer_chips_and_cards_use_the_display_numbers():
     assert source_button_label(cites[0], "snippet").startswith(":gray[1] **T4**")
 
 
+# --------------------------------------------------------------------------- "Sources:" line (no inline markers)
+def _sources_line(out: str) -> str | None:
+    import re
+
+    match = re.search(r'<p class="rp-sources-line">.*?</p>', out)
+    return match.group(0) if match else None
+
+
+def test_an_answer_with_sources_but_no_markers_ends_with_a_sources_line():
+    from render import answer_html, renumber_citations
+
+    text, cites = renumber_citations("LoRA freezes the weights and trains low-rank matrices.", _cites(4, 1, 2))
+    out = answer_html(text, cites, "m2")
+    line = _sources_line(out)
+    assert line and out.endswith(line) and out.count('class="rp-cite"') == 3  # every chip is in the line
+    hrefs = [f'href="#m2-{n}" title="Source {n}: T{old}"' for n, old in ((1, 1), (2, 2), (3, 4))]
+    assert all(h in line for h in hrefs) and line.index(hrefs[0]) < line.index(hrefs[1]) < line.index(hrefs[2])
+    visible, copied = _visible_and_copy_text(line)
+    assert visible == "Sources: 123" and copied == "Sources: [1, 2, 3]"
+
+
+def test_no_sources_line_when_the_answer_has_markers_or_no_citations():
+    from render import answer_html, renumber_citations
+
+    text, cites = renumber_citations("Low rank [4]. Frozen weights.", _cites(1, 4))
+    out = answer_html(text, cites, "m3")
+    assert _sources_line(out) is None and out.count('class="rp-cite"') == 1  # source 2 (old 1) has only its card
+    declined = "The documents don't cover this question."
+    assert _sources_line(answer_html(declined, [], "m4")) is None
+
+
+def test_markers_only_inside_code_or_maths_still_get_a_sources_line():
+    from render import answer_html, renumber_citations
+
+    for answer in ("Use `W[1]` here.", "The update is $W[1] + BA$.", "```\nx = a[1]\n```", "Shown as \\(v[1]\\)."):
+        text, cites = renumber_citations(answer, _cites(1))
+        out = answer_html(text, cites, "m5")
+        assert _sources_line(out) and out.count('class="rp-cite"') == 1, answer
+    # A marker that isn't one of the sources makes no chip either.
+    assert _sources_line(answer_html("See [7].", renumber_citations("See [7].", _cites(1))[1], "m6"))
+
+
+def test_card_snippets_that_start_mid_sentence_begin_with_an_ellipsis():
+    from render import card_snippet
+
+    lora = "decomposition matrices into each layer of the Transformer architecture, greatly reducing parameters."
+    assert card_snippet(lora, "low rank", limit=170) == "…" + lora  # nothing is cut
+    assert card_snippet("LoRA freezes the weights.", "weights", limit=170) == "LoRA freezes the weights."
+    long = "the end of a sentence. " + "Filler words go on and on. " * 20
+    snippet = card_snippet(long, "nothing matches", limit=170)
+    assert snippet.startswith("…the end of a sentence.") and snippet.endswith("…")
+    tail = card_snippet("Filler words go on and on. " * 20 + "Zebras migrate.", "zebras", limit=170)
+    assert tail.startswith("…") and not tail.startswith("……")  # already marked by best_snippet: one "…"
+
+
 def test_how_it_works_mentions_follow_ups_and_stopping_early():
     from render import how_it_works
 

@@ -547,14 +547,33 @@ def answer_html(answer: str, citations: list[dict], prefix: str) -> str:
     """
     valid = {shown_number(c) for c in citations}
     titles = {shown_number(c): c.get("title", "") for c in citations}
-    out = []
+    out, chipped = [], False
     for n, part in enumerate(_CODE.split(streamlit_markdown(answer))):
         if n % 2:  # a code span or block: shown verbatim
             out.append(part)
             continue
         for m, segment in enumerate(_MATH_SPAN.split(part)):
-            out.append(segment if m % 2 else cite_chips(_TAG_START.sub("&lt;", segment), valid, prefix, titles))
+            if m % 2:
+                out.append(segment)
+                continue
+            escaped = _TAG_START.sub("&lt;", segment)
+            chips = cite_chips(escaped, valid, prefix, titles)
+            chipped = chipped or chips != escaped
+            out.append(chips)
+    if valid and not chipped:  # cited sources but no chip in the text: list them at the end
+        out.append("\n\n" + sources_line(sorted(valid), prefix, titles))
     return "".join(out)
+
+
+def sources_line(numbers: list[int], prefix: str, titles: dict[int, str] | None = None) -> str:
+    """A muted "Sources: 1 2 3" line of chips, for an answer that cites sources without inline markers.
+
+    The model sometimes writes no [n] markers and the agent falls back to its listed sources, so the
+    cards would have no chip pointing at them. Copying gives "Sources: [1, 2, 3]".
+    """
+    group = "[" + ", ".join(map(str, numbers)) + "]"
+    chips = cite_chips(group, set(numbers), prefix, titles)
+    return f'<p class="rp-sources-line"><span class="rp-sources-label">Sources:</span> {chips}</p>'
 
 
 # --------------------------------------------------------------------------- source cards
@@ -627,6 +646,12 @@ def mark_mid_sentence(passage: str) -> str:
     as chunks cut from running text often do. Nothing is removed."""
     text = (passage or "").lstrip()
     return f"…{text}" if _MID_SENTENCE_START.match(text) else text
+
+
+def card_snippet(passage: str, context: str, limit: int) -> str:
+    """A source card's snippet: the best-matching window of the passage (best_snippet), with a leading "…"
+    when that window starts mid-sentence, as the dialog's passage does (mark_mid_sentence). Nothing is cut."""
+    return mark_mid_sentence(best_snippet(passage, context, limit=limit))
 
 
 def pdf_page_url(source: str, page: int | None) -> str | None:

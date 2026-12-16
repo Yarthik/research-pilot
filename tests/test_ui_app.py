@@ -234,6 +234,19 @@ def test_answer_shows_collapsed_steps_chips_and_source_cards(loaded_retriever, f
     assert "(s)" not in " ".join(s.label for s in at.status)
 
 
+def test_an_answer_without_inline_markers_lists_its_sources_as_chips(loaded_retriever, fake_llm, monkeypatch):
+    # The model lists its source but writes no [n]: the agent falls back to cited_sources (agent unchanged).
+    unmarked = {"answer": "LoRA freezes the pretrained weights and injects rank decomposition.", "cited_sources": [1]}
+    fake_llm.responses = {"ResearchPlan": [PLAN], "ContextGrade": [{"verdict": "sufficient"}], "Answer": [unmarked]}
+    at = _app(monkeypatch).run()
+    at.chat_input[0].set_value("How does LoRA work?").run()
+    assert not at.exception
+    answer = next(m.value for m in at.markdown if "LoRA freezes the pretrained weights and" in m.value)
+    assert '<p class="rp-sources-line"><span class="rp-sources-label">Sources:</span>' in answer
+    assert answer.count('<a class="rp-cite" href="#m1-1"') == 1  # the line's chip links to the card
+    assert at.button(key="src-m1-1")
+
+
 ZEBRAS = b"Zebras migrate across the Serengeti every year, following the rains."
 
 

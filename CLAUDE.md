@@ -166,8 +166,15 @@ Stage 7 fixes, batch A: UI (2026-12-16, branch `polish-ui`; pushed for a preview
   Hyphens inside names are U+2011, so "Chain-of-Thought" never splits. N5: 8 px under the pinned "N questions left".
 - Verified with the fake-LLM harness (before = main in a git worktree on port 8612): header, toolbar, phone
   sidebar button and desktop collapse/expand toggles have identical boxes and computed styles in every state.
+- Found on the preview, same branch: (1) the model sometimes writes no [n] markers and the agent falls back to
+  its listed sources (nodes.py, "no inline markers"), so cards had no chips (live on the LoRA README question;
+  re4/c2 at 1 round, re1/c2 at 2 rounds in the eval files). Display only: when `answer_html` turns no marker
+  into a chip (none outside code/maths, or only non-source numbers) and there are citations, it ends with
+  `render.sources_line`: a muted "Sources:" label then chips 1..n (copies as "Sources: [1, 2, 3]"). Agent,
+  prompts, API and eval unchanged. (2) Card snippets use `render.card_snippet` = `mark_mid_sentence(best_snippet(...))`,
+  so a snippet at a chunk's lower-case start gets "…" like the dialog (nothing cut).
 
-**Tests:** 365 collected = 364 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `polish-ui`, 2026-12-16). Update when it changes.
+**Tests:** 370 collected = 369 fast (`-m "not slow"`) + 1 slow; ruff clean (branch `polish-ui`, 2026-12-16). Update when it changes.
 
 **Hosting plan:** the main host is Streamlit Community Cloud (free, ~2.7 GB RAM): entry point
 `app/streamlit_app.py`, Python 3.12, settings as quoted top-level TOML secrets

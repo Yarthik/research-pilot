@@ -17,7 +17,7 @@ from pathlib import Path
 
 import streamlit as st
 from render import (
-    best_snippet,
+    card_snippet,
     citing_sentences,
     describe_step,
     doc_list_html,
@@ -182,7 +182,7 @@ def source_grid(citations: list[dict], answer: str, prefix: str) -> None:
             for col, citation in zip(st.columns(2, gap="small"), pair, strict=False):  # odd count: one empty
                 number = shown_number(citation)
                 text = fix_small_caps(citation.get("text", ""), citation.get("title", ""))
-                snippet = best_snippet(text, citing_sentences(answer, number), limit=CARD_SNIPPET_CHARS)
+                snippet = card_snippet(text, citing_sentences(answer, number), limit=CARD_SNIPPET_CHARS)
                 with col.container(key=f"rp-src-{prefix}-{number}"):
                     st.markdown(
                         f'<span class="rp-anchor" id="{source_anchor(prefix, number)}"></span>', unsafe_allow_html=True
